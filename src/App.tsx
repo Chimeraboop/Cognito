@@ -11,6 +11,9 @@ import { aiKey, setAiKey, testKey } from './lib/ai'
 type Status = 'idle' | 'loading' | 'notFound' | 'error'
 const LEVELS = [3, 10, 25]
 
+// Thèmes déjà explorés pendant cette session : y revenir est instantané.
+const seen = new Map<string, SuggestionResult>()
+
 export default function App() {
   const [lang, setLang] = useState<Lang>(defaultLang)
   const [query, setQuery] = useState('')
@@ -33,7 +36,9 @@ export default function App() {
     setStatus('loading')
     setResult(null)
     try {
-      const r = await suggest(l, q.trim())
+      const key = l + ':' + q.trim().toLowerCase()
+      const r = seen.get(key) ?? (await suggest(l, q.trim()))
+      if (r) seen.set(key, r)
       setResult(r)
       setStatus(r ? 'idle' : 'notFound')
     } catch {
