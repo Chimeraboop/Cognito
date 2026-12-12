@@ -8,9 +8,11 @@ Cognito est une application **100 % côté client** : le navigateur interroge di
 src/
   lib/wiki.ts       client Wikipédia (Action API + REST API)
   lib/suggest.ts    moteur de suggestions
-  lib/progress.ts   progression locale
+  lib/progress.ts   progression locale, niveaux, révision espacée
+  lib/quiz.ts       génération des quiz
   lib/i18n.ts       textes FR / EN
   components/Reader.tsx  lecteur d'article
+  components/Quiz.tsx    écran de quiz
   App.tsx           écran d'accueil et suggestions
 ```
 
@@ -45,6 +47,17 @@ Les limites connues, et la réponse prévue sans IA :
 | Thèmes très pointus (peu de liens) | Remonter d'un niveau de catégorie |
 
 On réévaluera après des tests réels sur une trentaine de thèmes. Si un cas reste mauvais, l'IA n'interviendrait qu'en **reclassement** optionnel des candidats déjà trouvés (jamais pour inventer du contenu).
+
+## Quiz et progression (sans IA)
+
+Les quiz portent sur les articles lus (dans la langue choisie, à partir de 4). Trois types, avec 3 leurres pris de préférence dans le même thème :
+- **Description** : la description courte Wikipédia, retrouver l'article (écartée si elle contient le titre).
+- **Image mystère** : l'image principale de l'article (Wikimedia Commons le plus souvent).
+- **Le plus ancien** : première date Wikidata trouvée (naissance P569, création P571, début P580, publication P577…).
+
+**Révision espacée** (boîtes de Leitner) : une bonne réponse fait revenir la question dans 1, 2, 4, 8… jours ; une erreur la fait revenir le lendemain. Les questions dues passent en premier.
+
+**Niveaux par thème** : Curieux (3 articles), Connaisseur (10), Expert (25).
 
 ## Lecture des articles
 

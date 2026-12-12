@@ -14,15 +14,15 @@
 - « Encore ! » : charger d'autres suggestions ; chaque suggestion peut devenir un nouveau thème
 - Logo et identité visuelle (fil séparé), puis palette définitive
 
-## Phase 2 · Progression et quiz
+## Phase 2 · Progression et quiz (en cours)
 Tout reste en local, sans compte.
 - **Carte de connaissances** : chaque thème exploré devient une « constellation » qui s'allume à mesure qu'on lit
-- **Niveaux par thème** : Curieux (3 articles) → Connaisseur (10) → Expert (25, dont des surprises)
-- **Quiz après lecture**, générés sans IA à partir de Wikipédia et Wikidata :
+- ✅ **Niveaux par thème** : Curieux (3 articles) → Connaisseur (10) → Expert (25, dont des surprises)
+- ✅ **Quiz après lecture**, générés sans IA à partir de Wikipédia et Wikidata :
   - « Quel article correspond à cette description ? » (description courte + 3 leurres du même thème)
   - « Qui est le plus ancien / le plus grand ? » à partir des propriétés Wikidata (dates, tailles, lieux)
   - Image mystère : une image Wikimedia Commons, retrouver le sujet
-- **Révision espacée** : les questions ratées reviennent quelques jours plus tard
+- ✅ **Révision espacée** : les questions ratées reviennent quelques jours plus tard
 - Série de jours, badges discrets, « fait du jour »
 - Export / import de la progression (fichier) pour changer d'appareil
 
