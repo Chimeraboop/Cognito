@@ -40,6 +40,8 @@ npm run tauri build  # installeurs dans src-tauri/target/release/bundle/
 | Contenu | API publiques de Wikipédia et Wikidata | Gratuites, sans clé, fiables |
 | Hébergement | Statique (GitHub Pages, Netlify, Cloudflare Pages…) | Aucun serveur à maintenir, gratuit |
 
+Site de présentation : dossier [site/](site/) (HTML statique, hébergé sur Vercel). Releases : pousser un tag `v*` lance [release.yml](.github/workflows/release.yml), qui publie les installeurs Windows et Mac.
+
 Détails techniques et moteur de suggestions : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Contenu et licences
