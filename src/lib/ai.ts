@@ -13,13 +13,13 @@ export const setAiKey = (k: string) => (k.trim() ? localStorage.setItem(KEY, k.t
 
 const list = { type: 'ARRAY', items: { type: 'STRING' } }
 
-async function ask(prompt: string): Promise<unknown> {
+async function ask(prompt: string, schema: object = list): Promise<unknown> {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': aiKey() },
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: list, temperature: 0.2 },
+      generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.2 },
     }),
   })
   if (!res.ok) throw new Error(`Gemini ${res.status}`)
@@ -55,3 +55,23 @@ export async function keyPoints(lang: Lang, title: string, extract: string): Pro
   ))
   return out.slice(0, 3)
 }
+
+export interface Note { title: string; body: string }
+
+/** Synthèse de tout l'article en notes atomiques : une idée par note, précise (dates, chiffres, noms), sans rien inventer. */
+export async function atomicNotes(lang: Lang, title: string, text: string): Promise<Note[]> {
+  const language = lang === 'fr' ? 'français' : 'anglais'
+  const schema = { type: 'ARRAY', items: { type: 'OBJECT', properties: { title: { type: 'STRING' }, body: { type: 'STRING' } }, required: ['title', 'body'] } }
+  const out = await ask(
+    `Voici l'article Wikipédia « ${title} ». Synthétise-le en ${language} sous forme de notes atomiques, comme dans Obsidian : ` +
+    `une seule idée par note, un titre court qui énonce l'idée, puis 1 à 4 phrases précises (dates, chiffres, noms, causes et conséquences). ` +
+    `Couvre tout l'article dans l'ordre, des notions de base aux détails importants, sans rien inventer ni répéter. Entre 8 et 25 notes selon la longueur.\n\n` +
+    text.slice(0, 60000),
+    schema,
+  )
+  return (Array.isArray(out) ? out : []).filter((n): n is Note => typeof n?.title === 'string' && typeof n?.body === 'string')
+}
+
+/** Les notes en Markdown, prêtes à coller dans Obsidian. */
+export const notesMarkdown = (title: string, url: string, notes: Note[]) =>
+  `# ${title}\n\n` + notes.map((n) => `## ${n.title}\n${n.body}`).join('\n\n') + `\n\nSource : ${url}\n`
