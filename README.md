@@ -46,4 +46,4 @@ Détails techniques et moteur de suggestions : [docs/ARCHITECTURE.md](docs/ARCHI
 
 ## Contenu et licences
 
-Les textes viennent de Wikipédia (licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr)) ; chaque article affiche sa source et un lien vers l'original. La licence du code reste à choisir avant de rendre le dépôt public.
+Les textes viennent de Wikipédia (licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr)) ; chaque article affiche sa source et un lien vers l'original. Le code est sous licence [Apache 2.0](LICENSE).
