@@ -29,9 +29,9 @@ async function ask(prompt: string): Promise<unknown> {
 
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 
-/** Vérifie la clé avec une requête minuscule. */
+/** Vérifie la clé avec une requête minuscule. Seul un refus de la clé (400, 401, 403) la rejette : un quota épuisé ne doit pas la faire perdre. */
 export async function testKey(): Promise<boolean> {
-  try { await ask('Réponds par une liste JSON vide.'); return true } catch { return false }
+  try { await ask('Réponds par une liste JSON vide.'); return true } catch (e) { return !/Gemini 40[013]/.test(String(e)) }
 }
 
 /** Titres sans vrai rapport avec le thème. On n'en écarte jamais plus de la moitié, au cas où l'IA se tromperait. */
