@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
 import { articleHtml, type Lang } from '../lib/wiki'
 import { t } from '../lib/i18n'
+import { Mark } from './Mark'
 
 interface Props { lang: Lang; title: string; onBack: () => void; onNavigate: (title: string) => void; onExplore: (theme: string) => void }
 
@@ -11,6 +12,12 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const [read, setRead] = useState(0)
+  useEffect(() => {
+    const onScroll = () => setRead(Math.min(1, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)))
+    addEventListener('scroll', onScroll, { passive: true })
+    return () => removeEventListener('scroll', onScroll)
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -50,14 +57,20 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
   return (
     <article className="reader">
       <nav className="reader-nav">
-        <button onClick={onBack}>{t(lang, 'back')}</button>
+        <button onClick={onBack}><Mark size={20} /> {t(lang, 'back')}</button>
         <a href={url} target="_blank" rel="noopener">{t(lang, 'source')}</a>
+        <span className="read-progress" style={{ width: `${read * 100}%` }} aria-hidden />
       </nav>
       <h1>{title}</h1>
       {error && <p className="status">{t(lang, 'error')}</p>}
-      {!html && !error && <p className="status" aria-live="polite">{t(lang, 'loading')}</p>}
+      {!html && !error && <p className="loading" aria-live="polite"><Mark size={22} spin /> {t(lang, 'loading')}</p>}
       {html && <div ref={ref} className="wiki" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />}
-      {html && <button className="primary" onClick={() => onExplore(title)}>{t(lang, 'exploreThis')}</button>}
+      {html && (
+        <div className="after">
+          <p className="muted">{t(lang, 'afterReading')}</p>
+          <button className="primary" onClick={() => onExplore(title)}>{t(lang, 'exploreThis')}</button>
+        </div>
+      )}
       <footer>{t(lang, 'license')}</footer>
     </article>
   )
