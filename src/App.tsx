@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { suggest, type Suggestion, type SuggestionResult } from './lib/suggest'
 import { defaultLang, t } from './lib/i18n'
 import { dueIds, level, load, markRead, streak, themeCounts } from './lib/progress'
-import type { Lang } from './lib/wiki'
+import { onThisDay, type DayEvent, type Lang } from './lib/wiki'
 import Reader from './components/Reader'
 import Quiz from './components/Quiz'
 
@@ -21,12 +21,15 @@ export default function App() {
   // Retour d'un article : on retrouve les résultats là où on les avait laissés.
   useEffect(() => { if (!reading && !quizzing) window.scrollTo(0, homeScroll.current) }, [reading, quizzing])
 
-  async function explore(l = lang) {
-    if (!query.trim()) return
+  async function explore(q = query, l = lang) {
+    if (!q.trim()) return
+    setQuery(q)
+    setReading(null)
+    homeScroll.current = 0
     setStatus('loading')
     setResult(null)
     try {
-      const r = await suggest(l, query.trim())
+      const r = await suggest(l, q.trim())
       setResult(r)
       setStatus(r ? 'idle' : 'notFound')
     } catch {
@@ -34,10 +37,13 @@ export default function App() {
     }
   }
 
-  function open(title: string) {
+  // Thème de la lecture en cours, pour les liens suivis depuis un article (ex. ouvert depuis « Un jour comme aujourd'hui »).
+  const theme = useRef('')
+  function open(title: string, th = result?.theme ?? theme.current) {
     if (!reading) homeScroll.current = window.scrollY
+    theme.current = th
     setReading(title)
-    setProgress(markRead(title, lang, result?.theme ?? query))
+    setProgress(markRead(title, lang, th))
   }
 
   if (quizzing) {
@@ -45,7 +51,7 @@ export default function App() {
   }
 
   if (reading) {
-    return <Reader key={lang + reading} lang={lang} title={reading} onBack={() => setReading(null)} onNavigate={open} />
+    return <Reader key={lang + reading} lang={lang} title={reading} onBack={() => setReading(null)} onNavigate={(t) => open(t)} onExplore={explore} />
   }
 
   const due = dueIds(progress.reviews).filter((id) => id.startsWith(lang + '|')).length
@@ -56,7 +62,7 @@ export default function App() {
         <h1>Cognito</h1>
         <div className="lang" role="group" aria-label="Langue / Language">
           {(['fr', 'en'] as const).map((l) => (
-            <button key={l} aria-pressed={lang === l} onClick={() => { setLang(l); if (result) explore(l) }}>{l.toUpperCase()}</button>
+            <button key={l} aria-pressed={lang === l} onClick={() => { setLang(l); if (result) explore(query, l) }}>{l.toUpperCase()}</button>
           ))}
         </div>
       </header>
@@ -92,8 +98,20 @@ export default function App() {
 
       {result && (
         <>
-          <Section title={t(lang, 'essentials')} items={result.essentials} onOpen={open} />
-          <Section title={t(lang, 'surprises')} items={result.surprises} onOpen={open} />
+          <Section title={t(lang, 'essentials')} items={result.essentials} onOpen={(t) => open(t)} />
+          <Section title={t(lang, 'surprises')} items={result.surprises} onOpen={(t) => open(t)} />
+        </>
+      )}
+
+      {!result && status !== 'loading' && (
+        <>
+          <section>
+            <h2>{t(lang, 'ideas')}</h2>
+            <ul className="chips">
+              {IDEAS[lang].map((idea) => <li key={idea}><button onClick={() => explore(idea)}>{idea}</button></li>)}
+            </ul>
+          </section>
+          <DayFact key={lang} lang={lang} onOpen={(title) => open(title, t(lang, 'onThisDay'))} />
         </>
       )}
 
@@ -137,6 +155,31 @@ function Section({ title, items, onOpen }: { title: string; items: Suggestion[];
             </button>
           </li>
         ))}
+      </ul>
+    </section>
+  )
+}
+
+const IDEAS: Record<Lang, string[]> = {
+  fr: ['Dinosaures', 'Volcans', 'Rome antique', 'Jazz', 'Échecs', 'Trous noirs', 'Impressionnisme', 'Égypte antique', 'Pieuvres', 'Vikings'],
+  en: ['Dinosaurs', 'Volcanoes', 'Ancient Rome', 'Jazz', 'Chess', 'Black holes', 'Impressionism', 'Ancient Egypt', 'Octopuses', 'Vikings'],
+}
+
+/** Un événement du jour, le même toute la journée. Silencieux si Wikipédia ne répond pas. */
+function DayFact({ lang, onOpen }: { lang: Lang; onOpen: (title: string) => void }) {
+  const [e, setE] = useState<DayEvent | null>(null)
+  useEffect(() => {
+    let alive = true
+    onThisDay(lang).then((evs) => alive && evs.length && setE(evs[new Date().getFullYear() % evs.length])).catch(() => {})
+    return () => { alive = false }
+  }, [lang])
+  if (!e) return null
+  return (
+    <section className="dayfact">
+      <h2>{t(lang, 'onThisDay')}</h2>
+      <p><strong>{e.year}</strong> · {e.text}</p>
+      <ul className="chips">
+        {e.titles.map((title) => <li key={title}><button onClick={() => onOpen(title)}>{title}</button></li>)}
       </ul>
     </section>
   )

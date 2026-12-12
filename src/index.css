@@ -78,3 +78,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: .8rem; }
 .levels { list-style: none; padding: 0; display: grid; gap: 6px; }
 .levels li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .levels span { color: var(--muted); font-size: .9rem; }
+.chips { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { padding: 8px 14px; min-height: 40px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); }
+.chips button:hover { border-color: var(--accent); }
+.dayfact p { font-family: var(--serif); font-size: 1.05rem; }

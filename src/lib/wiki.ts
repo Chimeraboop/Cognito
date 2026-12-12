@@ -164,3 +164,14 @@ export async function wikidataYears(ids: string[]): Promise<Record<string, numbe
   }
   return out
 }
+
+export interface DayEvent { year: number; text: string; titles: string[] }
+
+/** « Un jour comme aujourd'hui » : événements du jour avec l'article principal de chacun. */
+export async function onThisDay(lang: Lang, d = new Date()): Promise<DayEvent[]> {
+  const mm = String(d.getMonth() + 1).padStart(2, '0'), dd = String(d.getDate()).padStart(2, '0')
+  const res = await fetch(`https://api.wikimedia.org/feed/v1/wikipedia/${lang}/onthisday/events/${mm}/${dd}`)
+  if (!res.ok) throw new Error(`Wikipedia ${res.status}`)
+  const data = await res.json()
+  return (data.events ?? []).filter((e: any) => e.pages?.[0]).map((e: any) => ({ year: e.year, text: e.text, titles: e.pages.slice(0, 3).map((p: any) => p.titles.normalized) }))
+}
