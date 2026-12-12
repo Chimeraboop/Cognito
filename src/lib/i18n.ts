@@ -37,6 +37,10 @@ const strings = {
     ideas: 'Des idées pour commencer',
     onThisDay: 'Un jour comme aujourd’hui',
     exploreThis: 'Explorer ce sujet comme thème',
+    export: 'Sauvegarder ma progression',
+    import: 'Importer une sauvegarde',
+    imported: 'Progression importée.',
+    importError: 'Ce fichier n’est pas une sauvegarde Cognito.',
   },
   en: {
     tagline: 'Pick a topic and we’ll guide you to things worth discovering.',
@@ -74,6 +78,10 @@ const strings = {
     ideas: 'Ideas to get started',
     onThisDay: 'On this day',
     exploreThis: 'Explore this as a topic',
+    export: 'Save my progress',
+    import: 'Import a backup',
+    imported: 'Progress imported.',
+    importError: 'This file is not a Cognito backup.',
   },
 } satisfies Record<Lang, Record<string, string>>
 

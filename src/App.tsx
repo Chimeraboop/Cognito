@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { suggest, type Suggestion, type SuggestionResult } from './lib/suggest'
 import { defaultLang, t } from './lib/i18n'
-import { dueIds, level, load, markRead, streak, themeCounts } from './lib/progress'
+import { dueIds, exportProgress, importProgress, level, load, markRead, streak, themeCounts } from './lib/progress'
 import { onThisDay, type DayEvent, type Lang } from './lib/wiki'
 import Reader from './components/Reader'
 import Quiz from './components/Quiz'
@@ -44,6 +44,27 @@ export default function App() {
     theme.current = th
     setReading(title)
     setProgress(markRead(title, lang, th))
+  }
+
+  const [backupMsg, setBackupMsg] = useState('')
+  const fileInput = useRef<HTMLInputElement>(null)
+  function download() {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([exportProgress()], { type: 'application/json' }))
+    a.download = `cognito-progression-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  }
+  async function upload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      setProgress(importProgress(await file.text()))
+      setBackupMsg(t(lang, 'imported'))
+    } catch {
+      setBackupMsg(t(lang, 'importError'))
+    }
   }
 
   if (quizzing) {
@@ -134,6 +155,13 @@ export default function App() {
           </ul>
         </section>
       )}
+
+      <div className="backup">
+        <button onClick={download}>{t(lang, 'export')}</button>
+        <button onClick={() => fileInput.current?.click()}>{t(lang, 'import')}</button>
+        <input ref={fileInput} type="file" accept="application/json,.json" onChange={upload} hidden />
+        {backupMsg && <span className="status" aria-live="polite">{backupMsg}</span>}
+      </div>
 
       <footer>{t(lang, 'license')}</footer>
     </main>
