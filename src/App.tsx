@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { suggest, type Suggestion, type SuggestionResult } from './lib/suggest'
 import { defaultLang, t } from './lib/i18n'
 import { dueIds, level, load, markRead, streak, themeCounts } from './lib/progress'
@@ -17,13 +17,16 @@ export default function App() {
   const [progress, setProgress] = useState(load)
   const [quizzing, setQuizzing] = useState(false)
 
-  async function explore(e: React.FormEvent) {
-    e.preventDefault()
+  const homeScroll = useRef(0)
+  // Retour d'un article : on retrouve les résultats là où on les avait laissés.
+  useEffect(() => { if (!reading && !quizzing) window.scrollTo(0, homeScroll.current) }, [reading, quizzing])
+
+  async function explore(l = lang) {
     if (!query.trim()) return
     setStatus('loading')
     setResult(null)
     try {
-      const r = await suggest(lang, query.trim())
+      const r = await suggest(l, query.trim())
       setResult(r)
       setStatus(r ? 'idle' : 'notFound')
     } catch {
@@ -32,6 +35,7 @@ export default function App() {
   }
 
   function open(title: string) {
+    if (!reading) homeScroll.current = window.scrollY
     setReading(title)
     setProgress(markRead(title, lang, result?.theme ?? query))
   }
@@ -52,14 +56,14 @@ export default function App() {
         <h1>Cognito</h1>
         <div className="lang" role="group" aria-label="Langue / Language">
           {(['fr', 'en'] as const).map((l) => (
-            <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
+            <button key={l} aria-pressed={lang === l} onClick={() => { setLang(l); if (result) explore(l) }}>{l.toUpperCase()}</button>
           ))}
         </div>
       </header>
 
       <p className="tagline">{t(lang, 'tagline')}</p>
 
-      <form className="search" onSubmit={explore}>
+      <form className="search" onSubmit={(e) => { e.preventDefault(); explore() }}>
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -77,7 +81,7 @@ export default function App() {
 
       <div className="quiz-cta">
         {progress.read.filter((r) => r.lang === lang).length >= 4
-          ? <button className="primary" onClick={() => setQuizzing(true)}>{t(lang, 'quiz')}</button>
+          ? <button className="primary" onClick={() => { homeScroll.current = window.scrollY; setQuizzing(true) }}>{t(lang, 'quiz')}</button>
           : <span className="status">{t(lang, 'quizLocked')}</span>}
         {due > 0 && <span className="status">{due} {t(lang, 'toReview')}</span>}
       </div>
