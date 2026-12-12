@@ -34,6 +34,10 @@ const strings = {
     score: 'Score',
     noQuestions: 'Pas assez d’informations pour un quiz. Lis encore quelques articles !',
     reviewNote: 'Les questions ratées reviendront dans les prochains jours.',
+    export: 'Sauvegarder ma progression',
+    import: 'Importer une sauvegarde',
+    imported: 'Progression importée.',
+    importError: 'Ce fichier n’est pas une sauvegarde Cognito.',
   },
   en: {
     tagline: 'Pick a topic and we’ll guide you to things worth discovering.',
@@ -68,6 +72,10 @@ const strings = {
     score: 'Score',
     noQuestions: 'Not enough information for a quiz yet. Read a few more articles!',
     reviewNote: 'Missed questions will come back in the next few days.',
+    export: 'Save my progress',
+    import: 'Import a backup',
+    imported: 'Progress imported.',
+    importError: 'This file is not a Cognito backup.',
   },
 } satisfies Record<Lang, Record<string, string>>
 

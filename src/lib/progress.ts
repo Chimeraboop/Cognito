@@ -64,3 +64,19 @@ export function recordAnswer(id: string, ok: boolean): Progress {
 
 export const dueIds = (reviews: Record<string, Review>, now = new Date()) =>
   Object.keys(reviews).filter((id) => reviews[id].due <= day(now))
+
+export const exportProgress = () => JSON.stringify(load(), null, 2)
+
+/** Fusionne une progression exportée avec celle-ci (rien n'est perdu d'un côté ni de l'autre). */
+export function importProgress(json: string): Progress {
+  const inc = JSON.parse(json)
+  if (!Array.isArray(inc?.read) || !Array.isArray(inc.themes) || !Array.isArray(inc.days) || typeof inc.reviews !== 'object')
+    throw new Error('Fichier de progression invalide')
+  const p = load()
+  for (const r of inc.read) if (!p.read.some((x) => x.title === r.title && x.lang === r.lang)) p.read.push(r)
+  p.themes = [...new Set([...p.themes, ...inc.themes])]
+  p.days = [...new Set([...p.days, ...inc.days])].sort()
+  p.reviews = { ...inc.reviews, ...p.reviews }
+  save(p)
+  return p
+}

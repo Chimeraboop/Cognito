@@ -78,3 +78,5 @@ footer { margin-top: 48px; color: var(--muted); font-size: .8rem; }
 .levels { list-style: none; padding: 0; display: grid; gap: 6px; }
 .levels li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .levels span { color: var(--muted); font-size: .9rem; }
+.backup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 32px; font-size: .9rem; }
+.backup button { border: 0; background: none; color: var(--accent); text-decoration: underline; padding: 8px 0; cursor: pointer; }
