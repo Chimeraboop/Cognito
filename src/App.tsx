@@ -88,8 +88,11 @@ export default function App() {
     return <Quiz key={lang} lang={lang} onBack={() => { setQuizzing(false); setProgress(load()) }} />
   }
 
+  const readTitles = new Set(progress.read.filter((r) => r.lang === lang).map((r) => r.title))
   if (reading) {
-    return <Reader key={lang + reading} lang={lang} title={reading} onBack={() => setReading(null)} onNavigate={(t) => open(t)} onExplore={explore} />
+    // À lire ensuite : la prochaine suggestion du thème pas encore lue.
+    const next = result?.essentials.concat(result.surprises).find((s) => s.title !== reading && !readTitles.has(s.title))?.title
+    return <Reader key={lang + reading} lang={lang} title={reading} next={next} onBack={() => setReading(null)} onNavigate={(t) => open(t)} onExplore={explore} />
   }
 
   const due = dueIds(progress.reviews).filter((id) => id.startsWith(lang + '|')).length
@@ -141,8 +144,8 @@ export default function App() {
           {result && (
             <>
               <h1 className="theme-title">{result.theme}</h1>
-              <Essentials title={t(lang, 'essentials')} items={result.essentials} onOpen={(t) => open(t)} />
-              <Surprises title={t(lang, 'surprises')} hint={t(lang, 'surprisesHint')} items={result.surprises} onOpen={(t) => open(t)} />
+              <Essentials title={t(lang, 'essentials')} items={result.essentials} read={readTitles} readLabel={t(lang, 'readBadge')} onOpen={(t) => open(t)} />
+              <Surprises title={t(lang, 'surprises')} hint={t(lang, 'surprisesHint')} items={result.surprises} read={readTitles} readLabel={t(lang, 'readBadge')} onOpen={(t) => open(t)} />
             </>
           )}
 
@@ -204,7 +207,7 @@ export default function App() {
 }
 
 /** Les incontournables : le premier, le plus pertinent, en grand. */
-function Essentials({ title, items, onOpen }: { title: string; items: Suggestion[]; onOpen: (t: string) => void }) {
+function Essentials({ title, items, read, readLabel, onOpen }: { title: string; items: Suggestion[]; read: Set<string>; readLabel: string; onOpen: (t: string) => void }) {
   if (!items.length) return null
   return (
     <section className="block">
@@ -214,7 +217,7 @@ function Essentials({ title, items, onOpen }: { title: string; items: Suggestion
           <li key={s.title}>
             <button className="tile" onClick={() => onOpen(s.title)}>
               {s.thumbnail ? <img src={s.thumbnail} alt="" loading="lazy" /> : <span className="ph" aria-hidden><Mark size={40} /></span>}
-              <span className="tile-title">{s.title}</span>
+              <span className="tile-title">{s.title}{read.has(s.title) && <span className="badge">{readLabel}</span>}</span>
               {s.description && <span className="tile-desc">{s.description}</span>}
             </button>
           </li>
@@ -225,7 +228,7 @@ function Essentials({ title, items, onOpen }: { title: string; items: Suggestion
 }
 
 /** Les surprises : une liste, chaque image vue à travers un hublot rond. */
-function Surprises({ title, hint, items, onOpen }: { title: string; hint: string; items: Suggestion[]; onOpen: (t: string) => void }) {
+function Surprises({ title, hint, items, read, readLabel, onOpen }: { title: string; hint: string; items: Suggestion[]; read: Set<string>; readLabel: string; onOpen: (t: string) => void }) {
   if (!items.length) return null
   return (
     <section className="block">
@@ -237,7 +240,7 @@ function Surprises({ title, hint, items, onOpen }: { title: string; hint: string
             <button className="peek" onClick={() => onOpen(s.title)}>
               {s.thumbnail ? <img src={s.thumbnail} alt="" loading="lazy" /> : <span className="ph" aria-hidden><Mark size={22} /></span>}
               <span>
-                <span className="peek-title">{s.title}</span>
+                <span className="peek-title">{s.title}{read.has(s.title) && <span className="badge">{readLabel}</span>}</span>
                 {s.description && <span className="peek-desc">{s.description}</span>}
               </span>
             </button>

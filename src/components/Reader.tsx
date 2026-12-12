@@ -5,11 +5,11 @@ import { aiKey, atomicNotes, keyPoints, notesMarkdown, type Note } from '../lib/
 import { t } from '../lib/i18n'
 import { Mark } from './Mark'
 
-interface Props { lang: Lang; title: string; onBack: () => void; onNavigate: (title: string) => void; onExplore: (theme: string) => void }
+interface Props { lang: Lang; title: string; next?: string; onBack: () => void; onNavigate: (title: string) => void; onExplore: (theme: string) => void }
 
 /** Monté avec key={lang+title} : l'état repart à zéro à chaque article.
  * Affiche l'article Wikipédia dans l'app, nettoyé, avec les liens internes gardés dans l'app. */
-export default function Reader({ lang, title, onBack, onNavigate, onExplore }: Props) {
+export default function Reader({ lang, title, next, onBack, onNavigate, onExplore }: Props) {
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -116,6 +116,7 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
       {html && <div ref={ref} className="wiki" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />}
       {html && (
         <div className="after">
+          {next && <button className="next" onClick={() => onNavigate(next)}><span className="muted">{t(lang, 'nextArticle')}</span> <strong>{next}</strong></button>}
           <p className="muted">{t(lang, 'afterReading')}</p>
           <button className="primary" onClick={() => onExplore(title)}>{t(lang, 'exploreThis')}</button>
         </div>
