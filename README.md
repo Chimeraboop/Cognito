@@ -23,13 +23,20 @@ npm test         # tests
 npm run build    # version de production dans dist/
 ```
 
+App de bureau (support principal) : il faut en plus [Rust](https://rustup.rs) et, sous Windows, les Build Tools C++ de Visual Studio.
+
+```bash
+npm run tauri dev    # lance l'app de bureau en mode développement
+npm run tauri build  # installeurs dans src-tauri/target/release/bundle/
+```
+
 ## Stack
 
 | Besoin | Choix | Pourquoi |
 |---|---|---|
 | Interface | React + TypeScript + Vite | Libre, très répandu, rapide à développer |
 | Téléphone | PWA (vite-plugin-pwa) | S'installe depuis le navigateur sur iOS et Android, sans store |
-| PC et Mac | PWA installable, puis [Tauri](https://tauri.app) en option | Tauri produit de vraies apps légères (.exe, .dmg) à partir du même code |
+| PC et Mac (support principal) | [Tauri](https://tauri.app) | Vraies apps légères (.exe, .msi, .dmg) à partir du même code |
 | Contenu | API publiques de Wikipédia et Wikidata | Gratuites, sans clé, fiables |
 | Hébergement | Statique (GitHub Pages, Netlify, Cloudflare Pages…) | Aucun serveur à maintenir, gratuit |
 
