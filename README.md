@@ -40,8 +40,10 @@ npm run tauri build  # installeurs dans src-tauri/target/release/bundle/
 | Contenu | API publiques de Wikipédia et Wikidata | Gratuites, sans clé, fiables |
 | Hébergement | Statique (GitHub Pages, Netlify, Cloudflare Pages…) | Aucun serveur à maintenir, gratuit |
 
+Site de présentation : dossier [site/](site/) (HTML statique, hébergé sur Vercel). Releases : pousser un tag `v*` lance [release.yml](.github/workflows/release.yml), qui publie les installeurs Windows et Mac.
+
 Détails techniques et moteur de suggestions : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Contenu et licences
 
-Les textes viennent de Wikipédia (licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr)) ; chaque article affiche sa source et un lien vers l'original. La licence du code reste à choisir avant de rendre le dépôt public.
+Les textes viennent de Wikipédia (licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr)) ; chaque article affiche sa source et un lien vers l'original. Le code est sous licence [Apache 2.0](LICENSE).
