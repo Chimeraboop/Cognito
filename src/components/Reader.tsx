@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
 import { articleHtml, summary, type Lang } from '../lib/wiki'
-import { aiKey, keyPoints } from '../lib/ai'
+import { aiKey, atomicNotes, keyPoints, notesMarkdown, type Note } from '../lib/ai'
 import { t } from '../lib/i18n'
 import { Mark } from './Mark'
 
@@ -21,6 +21,17 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
       setPoints(p.length ? p : 'error')
     } catch {
       setPoints('error')
+    }
+  }
+  const [notes, setNotes] = useState<Note[] | 'loading' | 'error' | null>(null)
+  const [copied, setCopied] = useState(false)
+  async function synthesize() {
+    setNotes('loading')
+    try {
+      const n = await atomicNotes(lang, title, ref.current?.innerText ?? '')
+      setNotes(n.length ? n : 'error')
+    } catch {
+      setNotes('error')
     }
   }
   const [read, setRead] = useState(0)
@@ -83,6 +94,20 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
               <h2>{t(lang, 'keyPointsTitle')}</h2>
               <ul>{points.map((p) => <li key={p}>{p}</li>)}</ul>
             </>
+          )}
+          {notes === null && <button className="ghost" onClick={synthesize}>{t(lang, 'notes')}</button>}
+          {notes === 'loading' && <p className="loading"><Mark size={18} spin /> {t(lang, 'thinking')}</p>}
+          {notes === 'error' && <p className="muted">{t(lang, 'aiError')}</p>}
+          {Array.isArray(notes) && (
+            <div className="notes">
+              <div className="notes-head">
+                <h2>{t(lang, 'notesTitle')}</h2>
+                <button className="ghost" onClick={() => navigator.clipboard.writeText(notesMarkdown(title, url, notes)).then(() => setCopied(true))}>
+                  {t(lang, copied ? 'copied' : 'copyMarkdown')}
+                </button>
+              </div>
+              {notes.map((n) => <section key={n.title} className="note"><h3>{n.title}</h3><p>{n.body}</p></section>)}
+            </div>
           )}
         </section>
       )}
