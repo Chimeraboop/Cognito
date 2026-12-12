@@ -11,6 +11,7 @@
  */
 import * as wiki from './wiki'
 import type { Lang, PageInfo } from './wiki'
+import { aiKey, offTopic } from './ai'
 
 export type Source = 'link' | 'backlink' | 'morelike' | 'category'
 export interface Candidate { title: string; sources: Set<Source> }
@@ -88,5 +89,9 @@ export async function suggest(lang: Lang, query: string): Promise<SuggestionResu
   // pageInfos suit les redirections : on rattache les titres finaux aux candidats.
   for (const i of infos) if (!candidates.has(i.title)) candidates.set(i.title, { title: i.title, sources: new Set(['link']) })
   for (const i of infos) if (i.linksBack) candidates.get(i.title)!.sources.add('backlink')
-  return rank(theme, candidates, infos)
+  const r = rank(theme, candidates, infos, 18)
+  // Avec l'IA : on écarte les sujets hors thème, puis on garde 12 de chaque. Sans IA ou en cas d'erreur : tels quels.
+  const drop = aiKey() ? await offTopic(theme, [...r.essentials, ...r.surprises]).catch(() => new Set<string>()) : new Set<string>()
+  const keep = (l: Suggestion[]) => l.filter((s) => !drop.has(s.title)).slice(0, 12)
+  return { theme, essentials: keep(r.essentials), surprises: keep(r.surprises) }
 }

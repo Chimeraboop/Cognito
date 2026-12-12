@@ -6,9 +6,13 @@ import { onThisDay, type DayEvent, type Lang } from './lib/wiki'
 import Reader from './components/Reader'
 import Quiz from './components/Quiz'
 import { Mark, Ring } from './components/Mark'
+import { aiKey, setAiKey, testKey } from './lib/ai'
 
 type Status = 'idle' | 'loading' | 'notFound' | 'error'
 const LEVELS = [3, 10, 25]
+
+// Thèmes déjà explorés pendant cette session : y revenir est instantané.
+const seen = new Map<string, SuggestionResult>()
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(defaultLang)
@@ -32,7 +36,9 @@ export default function App() {
     setStatus('loading')
     setResult(null)
     try {
-      const r = await suggest(l, q.trim())
+      const key = l + ':' + q.trim().toLowerCase()
+      const r = seen.get(key) ?? (await suggest(l, q.trim()))
+      if (r) seen.set(key, r)
       setResult(r)
       setStatus(r ? 'idle' : 'notFound')
     } catch {
@@ -181,6 +187,8 @@ export default function App() {
             </section>
           )}
 
+          <AiSettings lang={lang} />
+
           <div className="backup">
             <button className="link" onClick={download}>{t(lang, 'export')}</button>
             <button className="link" onClick={() => fileInput.current?.click()}>{t(lang, 'import')}</button>
@@ -264,6 +272,37 @@ function DayFact({ lang, onOpen }: { lang: Lang; onOpen: (title: string) => void
       <ul className="ideas">
         {e.titles.map((title) => <li key={title}><button onClick={() => onOpen(title)}>{title}</button></li>)}
       </ul>
+    </section>
+  )
+}
+
+/** Réglage de l'IA : une clé Gemini gratuite, vérifiée avant d'être gardée. */
+function AiSettings({ lang }: { lang: Lang }) {
+  const [on, setOn] = useState(() => !!aiKey())
+  const [draft, setDraft] = useState('')
+  const [state, setState] = useState<'idle' | 'testing' | 'bad'>('idle')
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    setState('testing')
+    setAiKey(draft)
+    if (await testKey()) { setOn(true); setDraft(''); setState('idle') } else { setAiKey(''); setState('bad') }
+  }
+  return (
+    <section className="ai">
+      <h2 className="side-title">{t(lang, 'aiTitle')}</h2>
+      {on ? (
+        <p className="muted">{t(lang, 'aiOn')} <button className="link" onClick={() => { setAiKey(''); setOn(false) }}>{t(lang, 'aiRemove')}</button></p>
+      ) : (
+        <form onSubmit={save}>
+          <p className="muted">{t(lang, 'aiOff')} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">{t(lang, 'aiGetKey')}</a></p>
+          <label className="field">
+            <span>{t(lang, 'aiKeyLabel')}</span>
+            <input type="password" value={draft} onChange={(e) => setDraft(e.target.value)} autoComplete="off" spellCheck={false} />
+          </label>
+          <button className="ghost" disabled={!draft.trim() || state === 'testing'}>{state === 'testing' ? <Mark size={16} spin /> : null}{t(lang, 'aiSave')}</button>
+          {state === 'bad' && <p className="muted" role="alert">{t(lang, 'aiBadKey')}</p>}
+        </form>
+      )}
     </section>
   )
 }
