@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { suggest, type Suggestion, type SuggestionResult } from './lib/suggest'
 import { defaultLang, t } from './lib/i18n'
-import { load, markRead, streak } from './lib/progress'
+import { dueIds, level, load, markRead, streak, themeCounts } from './lib/progress'
 import type { Lang } from './lib/wiki'
 import Reader from './components/Reader'
+import Quiz from './components/Quiz'
 
 type Status = 'idle' | 'loading' | 'notFound' | 'error'
 
@@ -14,6 +15,7 @@ export default function App() {
   const [result, setResult] = useState<SuggestionResult | null>(null)
   const [reading, setReading] = useState<string | null>(null)
   const [progress, setProgress] = useState(load)
+  const [quizzing, setQuizzing] = useState(false)
 
   async function explore(e: React.FormEvent) {
     e.preventDefault()
@@ -34,9 +36,15 @@ export default function App() {
     setProgress(markRead(title, lang, result?.theme ?? query))
   }
 
+  if (quizzing) {
+    return <Quiz key={lang} lang={lang} onBack={() => { setQuizzing(false); setProgress(load()) }} />
+  }
+
   if (reading) {
     return <Reader key={lang + reading} lang={lang} title={reading} onBack={() => setReading(null)} onNavigate={open} />
   }
+
+  const due = dueIds(progress.reviews).filter((id) => id.startsWith(lang + '|')).length
 
   return (
     <main className="home">
@@ -67,6 +75,13 @@ export default function App() {
         <li><strong>{streak(progress.days)}</strong> {t(lang, 'streak')}</li>
       </ul>
 
+      <div className="quiz-cta">
+        {progress.read.filter((r) => r.lang === lang).length >= 4
+          ? <button className="primary" onClick={() => setQuizzing(true)}>{t(lang, 'quiz')}</button>
+          : <span className="status">{t(lang, 'quizLocked')}</span>}
+        {due > 0 && <span className="status">{due} {t(lang, 'toReview')}</span>}
+      </div>
+
       {status === 'loading' && <p className="status" aria-live="polite">{t(lang, 'loading')}</p>}
       {status === 'notFound' && <p className="status">{t(lang, 'notFound')}</p>}
       {status === 'error' && <p className="status">{t(lang, 'error')}</p>}
@@ -76,6 +91,26 @@ export default function App() {
           <Section title={t(lang, 'essentials')} items={result.essentials} onOpen={open} />
           <Section title={t(lang, 'surprises')} items={result.surprises} onOpen={open} />
         </>
+      )}
+
+      {progress.read.length > 0 && (
+        <section>
+          <h2>{t(lang, 'myThemes')}</h2>
+          <ul className="levels">
+            {themeCounts(progress.read).map(([theme, n]) => {
+              const lv = level(n)
+              const next = [3, 10, 25].find((m) => m > n)
+              return (
+                <li key={theme}>
+                  <strong>{theme}</strong>
+                  <span>
+                    {n} {t(lang, 'articles')}{lv && ` · ${t(lang, lv)}`}{next && ` · ${t(lang, 'nextLevel')} ${next}`}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
       )}
 
       <footer>{t(lang, 'license')}</footer>

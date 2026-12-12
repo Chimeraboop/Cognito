@@ -124,3 +124,30 @@ export async function articleHtml(lang: Lang, title: string): Promise<string> {
   if (!res.ok) throw new Error(`Wikipedia ${res.status}`)
   return res.text()
 }
+
+/** Dates Wikidata utiles pour comparer : naissance, création, début, publication, découverte, date. */
+const DATE_PROPS = ['P569', 'P571', 'P580', 'P577', 'P575', 'P585']
+
+/** Année de la première date trouvée dans les déclarations Wikidata ("+1879-03-14T00:00:00Z" -> 1879). */
+export function yearOf(claims: Record<string, any[]> = {}): number | undefined {
+  for (const p of DATE_PROPS) {
+    const time = claims[p]?.[0]?.mainsnak?.datavalue?.value?.time
+    if (time) return parseInt(time, 10)
+  }
+}
+
+/** Années par identifiant Wikidata (lots de 50). */
+export async function wikidataYears(ids: string[]): Promise<Record<string, number>> {
+  const out: Record<string, number> = {}
+  for (let i = 0; i < ids.length; i += 50) {
+    const qs = new URLSearchParams({ action: 'wbgetentities', ids: ids.slice(i, i + 50).join('|'), props: 'claims', format: 'json', origin: '*' })
+    const res = await fetch(`https://www.wikidata.org/w/api.php?${qs}`)
+    if (!res.ok) throw new Error(`Wikidata ${res.status}`)
+    const data = await res.json()
+    for (const [id, e] of Object.entries<any>(data.entities ?? {})) {
+      const y = yearOf(e.claims)
+      if (y !== undefined) out[id] = y
+    }
+  }
+  return out
+}
