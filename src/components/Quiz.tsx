@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { pageInfos, wikidataYears, type Lang } from '../lib/wiki'
-import { buildQuiz, type Question } from '../lib/quiz'
+import { pageInfos, summary, wikidataYears, type Lang } from '../lib/wiki'
+import { buildQuiz, shuffle, type Question } from '../lib/quiz'
+import { aiKey, quizQuestions } from '../lib/ai'
 import { dueIds, load, recordAnswer } from '../lib/progress'
 import { t } from '../lib/i18n'
 import { Mark } from './Mark'
@@ -30,7 +31,17 @@ export default function Quiz({ lang, onBack }: Props) {
         title: x.title, theme: theme.get(x.title) ?? '', description: x.description, thumbnail: x.thumbnail,
         year: x.wikidataId ? years[x.wikidataId] : undefined,
       }))
-      if (alive) setQuestions(buildQuiz(facts, lang, dueIds(p.reviews)))
+      const base = buildQuiz(facts, lang, dueIds(p.reviews))
+      // Avec l'IA : des questions de compréhension, d'abord sur les articles à réviser, puis au hasard parmi les lus.
+      // Sinon, ou en cas d'échec : le quiz sans IA.
+      const titles = [...new Set([...base.map((q) => q.id.split('|')[2]), ...shuffle(read.map((r) => r.title), Math.random)])].slice(0, 5)
+      const ai = aiKey()
+        ? await Promise.all(titles.map((title) => summary(lang, title)))
+            .then((s) => quizQuestions(lang, s.map((x, k) => ({ title: titles[k], extract: x.extract }))))
+            .catch(() => [])
+        : []
+      const qs: Question[] = ai.map((q) => ({ id: `${lang}|desc|${q.article}`, kind: 'ai', title: q.answer, prompt: q.question, choices: shuffle(q.choices, Math.random) }))
+      if (alive) setQuestions(qs.length ? qs : base)
     })().catch(() => alive && setError(true))
     return () => { alive = false }
   }, [lang])
@@ -59,8 +70,8 @@ export default function Quiz({ lang, onBack }: Props) {
       {questions?.length === 0 && <p className="notice">{t(lang, 'noQuestions')}</p>}
       {q && (
         <>
-          <h1>{t(lang, promptKey[q.kind])}</h1>
-          {q.prompt && <p className="quiz-prompt">« {q.prompt} »</p>}
+          <h1>{q.kind === 'ai' ? q.prompt : t(lang, promptKey[q.kind])}</h1>
+          {q.prompt && q.kind !== 'ai' && <p className="quiz-prompt">« {q.prompt} »</p>}
           {q.image && <img className="quiz-image" src={q.image} alt="" />}
           <ul className="choices">
             {q.choices.map((c) => (
