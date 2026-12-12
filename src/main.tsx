@@ -12,6 +12,10 @@ if ('__TAURI_INTERNALS__' in window) {
     e.preventDefault()
     import('@tauri-apps/plugin-opener').then((o) => o.openUrl(a.href))
   })
+  // Pas de service worker dans l'app de bureau : il servait l'ancienne version après une mise à jour.
+  navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()))
+} else {
+  import('virtual:pwa-register').then((m) => m.registerSW({ immediate: true }))
 }
 
 createRoot(document.getElementById('root')!).render(
