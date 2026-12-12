@@ -3,6 +3,7 @@ import { pageInfos, wikidataYears, type Lang } from '../lib/wiki'
 import { buildQuiz, type Question } from '../lib/quiz'
 import { dueIds, load, recordAnswer } from '../lib/progress'
 import { t } from '../lib/i18n'
+import { Mark } from './Mark'
 
 interface Props { lang: Lang; onBack: () => void }
 
@@ -46,12 +47,16 @@ export default function Quiz({ lang, onBack }: Props) {
   return (
     <article className="reader quiz">
       <nav className="reader-nav">
-        <button onClick={onBack}>{t(lang, 'back')}</button>
-        {questions?.length ? <span>{Math.min(i + 1, questions.length)} / {questions.length}</span> : null}
+        <button onClick={onBack}><Mark size={20} /> {t(lang, 'back')}</button>
+        {questions?.length ? (
+          <ol className="quiz-steps" aria-label={`${Math.min(i + 1, questions.length)} / ${questions.length}`}>
+            {questions.map((x, k) => <li key={x.id} className={k < i || (k === i && picked) ? 'done' : undefined} />)}
+          </ol>
+        ) : null}
       </nav>
-      {error && <p className="status">{t(lang, 'error')}</p>}
-      {!questions && !error && <p className="status" aria-live="polite">{t(lang, 'loading')}</p>}
-      {questions?.length === 0 && <p className="status">{t(lang, 'noQuestions')}</p>}
+      {error && <p className="notice">{t(lang, 'error')}</p>}
+      {!questions && !error && <p className="loading" aria-live="polite"><Mark size={22} spin /> {t(lang, 'loading')}</p>}
+      {questions?.length === 0 && <p className="notice">{t(lang, 'noQuestions')}</p>}
       {q && (
         <>
           <h1>{t(lang, promptKey[q.kind])}</h1>
@@ -69,18 +74,18 @@ export default function Quiz({ lang, onBack }: Props) {
             ))}
           </ul>
           {picked && (
-            <div aria-live="polite">
+            <div className="quiz-feedback" aria-live="polite">
               <p>{picked === q.title ? t(lang, 'correct') : `${t(lang, 'wrong')} ${q.title}`}</p>
-              <button className="primary" onClick={() => { setI(i + 1); setPicked(null) }}>{t(lang, 'next')}</button>
+              <button className="primary" autoFocus onClick={() => { setI(i + 1); setPicked(null) }}>{t(lang, 'next')}</button>
             </div>
           )}
         </>
       )}
       {questions && questions.length > 0 && i >= questions.length && (
         <>
-          <h1>{t(lang, 'score')} : {score} / {questions.length}</h1>
-          {score < questions.length && <p className="status">{t(lang, 'reviewNote')}</p>}
-          <button className="primary" onClick={onBack}>{t(lang, 'back')}</button>
+          <p className="score">{score} / {questions.length}</p>
+          <p className="muted">{score < questions.length ? t(lang, 'reviewNote') : t(lang, 'perfect')}</p>
+          <div className="after"><button className="primary" onClick={onBack}>{t(lang, 'back')}</button></div>
         </>
       )}
     </article>
