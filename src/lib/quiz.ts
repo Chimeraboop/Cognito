@@ -1,9 +1,10 @@
 /** Quiz générés sans IA à partir des articles lus (descriptions, images, dates Wikidata). */
-export type Kind = 'desc' | 'image' | 'oldest'
+// 'ai' : question de compréhension écrite par Gemini ; son title est la bonne réponse.
+export type Kind = 'desc' | 'image' | 'oldest' | 'ai'
 export interface Fact { title: string; theme: string; description?: string; thumbnail?: string; year?: number }
 export interface Question { id: string; kind: Kind; title: string; prompt?: string; image?: string; choices: string[] }
 
-const shuffle = <T,>(a: T[], rand: () => number) => {
+export const shuffle = <T,>(a: T[], rand: () => number) => {
   const b = [...a]
   for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] }
   return b
