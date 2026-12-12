@@ -15,7 +15,11 @@ export default defineConfig({
         theme_color: '#1f6f78',
         background_color: '#fbfaf7',
         display: 'standalone',
-        icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml' }],
+        icons: [
+          { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml' },
+          { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
+        ],
       },
       workbox: {
         runtimeCaching: [
