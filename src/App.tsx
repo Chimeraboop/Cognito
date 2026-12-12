@@ -17,14 +17,19 @@ export default function App() {
   const [progress, setProgress] = useState(load)
   const [quizzing, setQuizzing] = useState(false)
 
-  async function explore(q = query) {
+  const homeScroll = useRef(0)
+  // Retour d'un article : on retrouve les résultats là où on les avait laissés.
+  useEffect(() => { if (!reading && !quizzing) window.scrollTo(0, homeScroll.current) }, [reading, quizzing])
+
+  async function explore(q = query, l = lang) {
     if (!q.trim()) return
     setQuery(q)
     setReading(null)
+    homeScroll.current = 0
     setStatus('loading')
     setResult(null)
     try {
-      const r = await suggest(lang, q.trim())
+      const r = await suggest(l, q.trim())
       setResult(r)
       setStatus(r ? 'idle' : 'notFound')
     } catch {
@@ -35,6 +40,7 @@ export default function App() {
   // Thème de la lecture en cours, pour les liens suivis depuis un article (ex. ouvert depuis « Un jour comme aujourd'hui »).
   const theme = useRef('')
   function open(title: string, th = result?.theme ?? theme.current) {
+    if (!reading) homeScroll.current = window.scrollY
     theme.current = th
     setReading(title)
     setProgress(markRead(title, lang, th))
@@ -56,7 +62,7 @@ export default function App() {
         <h1>Cognito</h1>
         <div className="lang" role="group" aria-label="Langue / Language">
           {(['fr', 'en'] as const).map((l) => (
-            <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
+            <button key={l} aria-pressed={lang === l} onClick={() => { setLang(l); if (result) explore(query, l) }}>{l.toUpperCase()}</button>
           ))}
         </div>
       </header>
@@ -81,7 +87,7 @@ export default function App() {
 
       <div className="quiz-cta">
         {progress.read.filter((r) => r.lang === lang).length >= 4
-          ? <button className="primary" onClick={() => setQuizzing(true)}>{t(lang, 'quiz')}</button>
+          ? <button className="primary" onClick={() => { homeScroll.current = window.scrollY; setQuizzing(true) }}>{t(lang, 'quiz')}</button>
           : <span className="status">{t(lang, 'quizLocked')}</span>}
         {due > 0 && <span className="status">{due} {t(lang, 'toReview')}</span>}
       </div>

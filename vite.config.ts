@@ -7,6 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false, // enregistré dans main.tsx, sauf dans l'app de bureau
       manifest: {
         name: 'Cognito',
         short_name: 'Cognito',

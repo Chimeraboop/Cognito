@@ -39,6 +39,8 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
       e.preventDefault()
       onNavigate(decodeURIComponent(href.slice(2).split('#')[0]).replace(/_/g, ' '))
     } else if (!href.startsWith('#')) {
+      // Fichiers, catégories… : lien relatif à Wikipédia, à rendre absolu.
+      if (href.startsWith('./')) a!.setAttribute('href', `https://${lang}.wikipedia.org/wiki/${href.slice(2)}`)
       a!.setAttribute('target', '_blank')
       a!.setAttribute('rel', 'noopener')
     }

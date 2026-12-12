@@ -51,7 +51,7 @@ h2 { font-family: var(--display); font-weight: 600; letter-spacing: -0.02em; mar
 .card-title { font-weight: 600; padding: 10px 12px 2px; }
 .card-desc { color: var(--muted); font-size: .85rem; padding: 0 12px 12px; }
 
-.reader-nav { display: flex; justify-content: space-between; align-items: center; }
+.reader-nav { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1; background: var(--bg); }
 .reader-nav button { border: 0; background: none; color: var(--accent); padding: 8px 0; min-height: 40px; }
 .reader-nav a { color: var(--accent); }
 .reader h1 { font-family: var(--display); font-weight: 600; letter-spacing: -0.02em; }
