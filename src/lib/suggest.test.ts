@@ -37,6 +37,15 @@ describe('rank', () => {
     const r2 = rank('Dinosaure', many, [...infos, ...more])
     expect(r2.essentials.map((s) => s.title)).not.toContain('Paris')
   })
+  it('écarte un sujet bien plus connu que le thème, relié seulement par des liens', () => {
+    const c = new Map([...candidates, cand('Japon', 'link', 'backlink')])
+    const r2 = rank('Dinosaure', c, [...infos, info('Dinosaure', 10000), info('Japon', 60000)])
+    expect([...r2.essentials, ...r2.surprises].map((s) => s.title)).not.toContain('Japon')
+  })
+  it('ne montre pas deux fois la même page (redirections)', () => {
+    const r2 = rank('Dinosaure', candidates, [...infos, info('Tyrannosaurus', 90000)])
+    expect(r2.essentials.filter((s) => s.title === 'Tyrannosaurus')).toHaveLength(1)
+  })
   it('écarte listes et pages d’homonymie', () => {
     const all = [...r.essentials, ...r.surprises].map((s) => s.title)
     expect(all).not.toContain('Liste des dinosaures')

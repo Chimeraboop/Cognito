@@ -12,14 +12,15 @@
 import * as wiki from './wiki'
 import type { Lang, PageInfo } from './wiki'
 
-export type Source = 'link' | 'morelike' | 'category'
+export type Source = 'link' | 'backlink' | 'morelike' | 'category'
 export interface Candidate { title: string; sources: Set<Source> }
 export interface Suggestion extends PageInfo { score: number; kind: 'essential' | 'surprise'; sources: Source[] }
 export interface SuggestionResult { theme: string; essentials: Suggestion[]; surprises: Suggestion[] }
 
-const WEIGHTS: Record<Source, number> = { link: 1, morelike: 1.5, category: 1.2 }
+// Lien réciproque : le candidat parle lui aussi du thème, bien plus sûr qu'un lien de passage.
+const WEIGHTS: Record<Source, number> = { link: 1, backlink: 1.5, morelike: 1.5, category: 1.2 }
 // Titres peu utiles pour se cultiver : listes, dates, années.
-const NOISE = [/^(liste|list) (des?|of)\b/i, /^\d{1,4}( av\. J\.-C\.| BC)?$/, /^\d{1,2} \p{L}+$/u, /\(homonymie\)|\(disambiguation\)/i]
+const NOISE = [/^(liste|list|outline|index|glossary|glossaire) (des?|du|of)\b/i, /^\d{1,4}( av\. J\.-C\.| BC)?$/, /^\d{1,2} \p{L}+$/u, /\(homonymie\)|\(disambiguation\)/i]
 
 export function isNoise(p: Pick<PageInfo, 'title' | 'isDisambiguation' | 'length'>, theme: string): boolean {
   if (p.isDisambiguation) return true
@@ -31,9 +32,13 @@ export function isNoise(p: Pick<PageInfo, 'title' | 'isDisambiguation' | 'length
 /** Classement pur (testable) : pertinence par signaux, popularité pour séparer incontournables / surprises. */
 export function rank(theme: string, candidates: Map<string, Candidate>, infos: PageInfo[], perGroup = 12): SuggestionResult {
   const scored: Suggestion[] = []
+  const themeViews = infos.find((i) => i.title === theme)?.pageviews ?? Infinity
   for (const info of infos) {
     const c = candidates.get(info.title)
-    if (!c || isNoise(info, theme)) continue
+    // Plusieurs redirections peuvent mener à la même page : on ne la garde qu'une fois.
+    if (!c || isNoise(info, theme) || scored.some((s) => s.title === info.title)) continue
+    // Sujet bien plus connu que le thème et relié seulement par des liens (ex. « Japon » pour « Volcan ») : trop général.
+    if (!c.sources.has('morelike') && !c.sources.has('category') && info.pageviews > 3 * themeViews) continue
     const relevance = [...c.sources].reduce((a, s) => a + WEIGHTS[s], 0)
     scored.push({ ...info, score: relevance, kind: 'essential', sources: [...c.sources] })
   }
@@ -74,11 +79,14 @@ export async function suggest(lang: Lang, query: string): Promise<SuggestionResu
   ])
   add(links, 'link')
   add(similar, 'morelike')
-  const members = await Promise.all(cats.slice(0, 5).map((c) => wiki.categoryMembers(lang, c, 40)))
-  for (const m of members) add(m.pages, 'category')
+  const members = await Promise.all(cats.slice(0, 5).map((c) => wiki.categoryMembers(lang, c, 200)))
+  // Les membres arrivent par ordre alphabétique : une petite catégorie apporte tous ses membres,
+  // une grande sert seulement à confirmer les candidats déjà trouvés (sinon que des A à C).
+  for (const m of members) add(m.pages.length <= 50 ? m.pages : m.pages.filter((p) => candidates.has(p)), 'category')
 
-  const infos = await wiki.pageInfos(lang, [...candidates.keys()].slice(0, 300))
+  const infos = await wiki.pageInfos(lang, [theme, ...candidates.keys()], theme)
   // pageInfos suit les redirections : on rattache les titres finaux aux candidats.
   for (const i of infos) if (!candidates.has(i.title)) candidates.set(i.title, { title: i.title, sources: new Set(['link']) })
+  for (const i of infos) if (i.linksBack) candidates.get(i.title)!.sources.add('backlink')
   return rank(theme, candidates, infos)
 }
