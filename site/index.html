@@ -49,7 +49,7 @@
     .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
     .version { font-size: .9rem; margin-top: 14px; }
 
-    .shot { height: auto; margin-top: 64px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 30px 80px -40px rgb(0 0 0 / .35); }
+    .shot { height: auto; width: 100%; margin-top: 64px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 30px 80px -40px rgb(0 0 0 / .35); }
 
     section { padding: clamp(64px, 10vw, 112px) 0; border-top: 1px solid var(--line); }
     section > .wrap > h2 { font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 720; max-width: 18ch; margin-bottom: 48px; }
@@ -100,6 +100,7 @@
         <a class="btn ghost" href="#fonctionnalites">Découvrir</a>
       </div>
       <p class="version muted" id="main-note">Pour Windows et Mac. Sans compte, sans publicité.</p>
+      <video class="shot" src="/presentation.mp4" poster="/presentation.jpg" width="1920" height="1080" controls playsinline preload="none" aria-label="Vidéo de présentation de Cognito (23 secondes)"></video>
       <img class="shot" src="/theme.webp" width="1920" height="1200" alt="Cognito avec le thème « Volcans » : les articles incontournables, comme Stratovolcan et Éruption volcanique." />
     </div>
 
@@ -141,7 +142,7 @@
   <footer>
     <div class="wrap">
       <p>Cognito est gratuit et open source (licence Apache 2.0). <a href="https://github.com/Chimeraboop/Cognito">Code source sur GitHub</a>.</p>
-      <p>Contenus issus de Wikipédia, sous licence <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr">CC BY-SA 4.0</a>.</p>
+      <p>Contenus issus de Wikipédia, sous licence <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr">CC BY-SA 4.0</a>. Musique de la vidéo : Sascha Ende, <a href="https://ende.app/en">ende.app</a> (CC BY 4.0).</p>
     </div>
   </footer>
 
