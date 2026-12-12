@@ -3,11 +3,11 @@ import DOMPurify from 'dompurify'
 import { articleHtml, type Lang } from '../lib/wiki'
 import { t } from '../lib/i18n'
 
-interface Props { lang: Lang; title: string; onBack: () => void; onNavigate: (title: string) => void }
+interface Props { lang: Lang; title: string; onBack: () => void; onNavigate: (title: string) => void; onExplore: (theme: string) => void }
 
 /** Monté avec key={lang+title} : l'état repart à zéro à chaque article.
  * Affiche l'article Wikipédia dans l'app, nettoyé, avec les liens internes gardés dans l'app. */
-export default function Reader({ lang, title, onBack, onNavigate }: Props) {
+export default function Reader({ lang, title, onBack, onNavigate, onExplore }: Props) {
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -55,6 +55,7 @@ export default function Reader({ lang, title, onBack, onNavigate }: Props) {
       {error && <p className="status">{t(lang, 'error')}</p>}
       {!html && !error && <p className="status" aria-live="polite">{t(lang, 'loading')}</p>}
       {html && <div ref={ref} className="wiki" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />}
+      {html && <button className="primary" onClick={() => onExplore(title)}>{t(lang, 'exploreThis')}</button>}
       <footer>{t(lang, 'license')}</footer>
     </article>
   )

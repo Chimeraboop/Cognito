@@ -34,6 +34,9 @@ const strings = {
     score: 'Score',
     noQuestions: 'Pas assez d’informations pour un quiz. Lis encore quelques articles !',
     reviewNote: 'Les questions ratées reviendront dans les prochains jours.',
+    ideas: 'Des idées pour commencer',
+    onThisDay: 'Un jour comme aujourd’hui',
+    exploreThis: 'Explorer ce sujet comme thème',
   },
   en: {
     tagline: 'Pick a topic and we’ll guide you to things worth discovering.',
@@ -68,6 +71,9 @@ const strings = {
     score: 'Score',
     noQuestions: 'Not enough information for a quiz yet. Read a few more articles!',
     reviewNote: 'Missed questions will come back in the next few days.',
+    ideas: 'Ideas to get started',
+    onThisDay: 'On this day',
+    exploreThis: 'Explore this as a topic',
   },
 } satisfies Record<Lang, Record<string, string>>
 
