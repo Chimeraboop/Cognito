@@ -1,0 +1,33 @@
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
+
+export default defineConfig({
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      manifest: {
+        name: 'Cognito',
+        short_name: 'Cognito',
+        description: 'Se cultiver sur n’importe quel thème grâce à Wikipédia.',
+        lang: 'fr',
+        theme_color: '#1f6f78',
+        background_color: '#fbfaf7',
+        display: 'standalone',
+        icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml' }],
+      },
+      workbox: {
+        runtimeCaching: [
+          {
+            // Articles déjà ouverts : lisibles hors ligne.
+            urlPattern: /^https:\/\/(fr|en)\.wikipedia\.org\/api\/rest_v1\/page\//,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'wiki-pages', expiration: { maxEntries: 200 } },
+          },
+        ],
+      },
+    }),
+  ],
+  test: { environment: 'node' },
+})

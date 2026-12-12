@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from 'react'
+import DOMPurify from 'dompurify'
+import { articleHtml, type Lang } from '../lib/wiki'
+import { t } from '../lib/i18n'
+
+interface Props { lang: Lang; title: string; onBack: () => void; onNavigate: (title: string) => void }
+
+/** Monté avec key={lang+title} : l'état repart à zéro à chaque article.
+ * Affiche l'article Wikipédia dans l'app, nettoyé, avec les liens internes gardés dans l'app. */
+export default function Reader({ lang, title, onBack, onNavigate }: Props) {
+  const [html, setHtml] = useState<string | null>(null)
+  const [error, setError] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    let alive = true
+    articleHtml(lang, title)
+      .then((raw) => {
+        if (!alive) return
+        const doc = new DOMParser().parseFromString(raw, 'text/html')
+        doc.querySelectorAll('style, link, .mw-editsection, .navbox, .metadata, .noprint').forEach((n) => n.remove())
+        doc.querySelectorAll('img').forEach((img) => {
+          const src = img.getAttribute('src')
+          if (src?.startsWith('//')) img.setAttribute('src', `https:${src}`)
+          img.removeAttribute('srcset')
+        })
+        setHtml(DOMPurify.sanitize(doc.body.innerHTML))
+        window.scrollTo(0, 0)
+      })
+      .catch(() => alive && setError(true))
+    return () => { alive = false }
+  }, [lang, title])
+
+  function onClick(e: React.MouseEvent) {
+    const a = (e.target as HTMLElement).closest('a')
+    const href = a?.getAttribute('href')
+    if (!href) return
+    if (href.startsWith('./') && !href.includes(':')) {
+      e.preventDefault()
+      onNavigate(decodeURIComponent(href.slice(2).split('#')[0]).replace(/_/g, ' '))
+    } else if (!href.startsWith('#')) {
+      a!.setAttribute('target', '_blank')
+      a!.setAttribute('rel', 'noopener')
+    }
+  }
+
+  const url = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`
+  return (
+    <article className="reader">
+      <nav className="reader-nav">
+        <button onClick={onBack}>{t(lang, 'back')}</button>
+        <a href={url} target="_blank" rel="noopener">{t(lang, 'source')}</a>
+      </nav>
+      <h1>{title}</h1>
+      {error && <p className="status">{t(lang, 'error')}</p>}
+      {!html && !error && <p className="status" aria-live="polite">{t(lang, 'loading')}</p>}
+      {html && <div ref={ref} className="wiki" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />}
+      <footer>{t(lang, 'license')}</footer>
+    </article>
+  )
+}
