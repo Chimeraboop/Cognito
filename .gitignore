@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Consignes et skills Claude locaux (gardés sur le compte Claude, pas dans le dépôt)
+.claude/
+CLAUDE.md
