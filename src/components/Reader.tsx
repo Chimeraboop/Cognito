@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
-import { articleHtml, type Lang } from '../lib/wiki'
+import { articleHtml, summary, type Lang } from '../lib/wiki'
+import { aiKey, keyPoints } from '../lib/ai'
 import { t } from '../lib/i18n'
 import { Mark } from './Mark'
 
@@ -12,6 +13,16 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const [points, setPoints] = useState<string[] | 'loading' | 'error' | null>(null)
+  async function essentials() {
+    setPoints('loading')
+    try {
+      const p = await keyPoints(lang, title, (await summary(lang, title)).extract)
+      setPoints(p.length ? p : 'error')
+    } catch {
+      setPoints('error')
+    }
+  }
   const [read, setRead] = useState(0)
   useEffect(() => {
     const onScroll = () => setRead(Math.min(1, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)))
@@ -62,6 +73,19 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
         <span className="read-progress" style={{ width: `${read * 100}%` }} aria-hidden />
       </nav>
       <h1>{title}</h1>
+      {html && aiKey() && (
+        <section className="points" aria-live="polite">
+          {points === null && <button className="ghost" onClick={essentials}>{t(lang, 'keyPoints')}</button>}
+          {points === 'loading' && <p className="loading"><Mark size={18} spin /> {t(lang, 'thinking')}</p>}
+          {points === 'error' && <p className="muted">{t(lang, 'aiError')}</p>}
+          {Array.isArray(points) && (
+            <>
+              <h2>{t(lang, 'keyPointsTitle')}</h2>
+              <ul>{points.map((p) => <li key={p}>{p}</li>)}</ul>
+            </>
+          )}
+        </section>
+      )}
       {error && <p className="status">{t(lang, 'error')}</p>}
       {!html && !error && <p className="loading" aria-live="polite"><Mark size={22} spin /> {t(lang, 'loading')}</p>}
       {html && <div ref={ref} className="wiki" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />}

@@ -1,0 +1,57 @@
+/**
+ * IA optionnelle avec Gemini (Google AI Studio). Sans clé, l'app fonctionne sans IA.
+ * La clé reste sur l'appareil (localStorage) et n'est envoyée qu'à l'API Gemini.
+ */
+import type { Lang } from './wiki'
+
+const KEY = 'cognito.gemini'
+// Flash-Lite : le modèle stable le plus rapide et le moins cher, suffisant pour trier et résumer.
+const MODEL = 'gemini-3.5-flash-lite'
+
+export const aiKey = () => localStorage.getItem(KEY) ?? ''
+export const setAiKey = (k: string) => (k.trim() ? localStorage.setItem(KEY, k.trim()) : localStorage.removeItem(KEY))
+
+const list = { type: 'ARRAY', items: { type: 'STRING' } }
+
+async function ask(prompt: string): Promise<unknown> {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': aiKey() },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: list, temperature: 0.2 },
+    }),
+  })
+  if (!res.ok) throw new Error(`Gemini ${res.status}`)
+  const data = await res.json()
+  return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text ?? '[]')
+}
+
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+
+/** Vérifie la clé avec une requête minuscule. */
+export async function testKey(): Promise<boolean> {
+  try { await ask('Réponds par une liste JSON vide.'); return true } catch { return false }
+}
+
+/** Titres sans vrai rapport avec le thème. On n'en écarte jamais plus de la moitié, au cas où l'IA se tromperait. */
+export async function offTopic(theme: string, items: { title: string; description?: string }[]): Promise<Set<string>> {
+  const lines = items.map((i) => `- ${i.title}${i.description ? ` : ${i.description}` : ''}`).join('\n')
+  const out = strings(await ask(
+    `Quelqu'un veut se cultiver sur le thème « ${theme} ». Voici des articles Wikipédia proposés.\n` +
+    `Renvoie les titres exacts de ceux qui n'ont pas de lien direct avec ce thème (par exemple un pays ou une notion générale cités en passant). ` +
+    `Garde tout ce qui aide à comprendre le thème. En cas de doute, garde.\n\n${lines}`,
+  ))
+  const known = new Set(items.map((i) => i.title))
+  return new Set(out.filter((t) => known.has(t)).slice(0, Math.floor(items.length / 2)))
+}
+
+/** L'essentiel d'un article en 3 phrases courtes, dans la langue de l'article. */
+export async function keyPoints(lang: Lang, title: string, extract: string): Promise<string[]> {
+  const language = lang === 'fr' ? 'français' : 'anglais'
+  const out = strings(await ask(
+    `Voici le début de l'article Wikipédia « ${title} ». Écris en ${language} les 3 idées essentielles à retenir, ` +
+    `une phrase courte et simple chacune, sans rien inventer qui ne soit dans le texte.\n\n${extract.slice(0, 6000)}`,
+  ))
+  return out.slice(0, 3)
+}
