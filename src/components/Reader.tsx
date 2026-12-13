@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
 import { articleHtml, summary, type Lang } from '../lib/wiki'
-import { aiKey, atomicNotes, keyPoints, notesMarkdown, type Note } from '../lib/ai'
+import { aiKey, atomicNotes, keyPoints, notesMarkdown, segments, type Note } from '../lib/ai'
 import { t } from '../lib/i18n'
 import { Mark } from './Mark'
 
@@ -13,11 +13,13 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  // Articles Wikipédia cités dans l'article : l'IA peut s'en servir comme liens dans ses résumés.
+  const [links, setLinks] = useState<string[]>([])
   const [points, setPoints] = useState<string[] | 'loading' | 'error' | null>(null)
   async function essentials() {
     setPoints('loading')
     try {
-      const p = await keyPoints(lang, title, (await summary(lang, title)).extract)
+      const p = await keyPoints(lang, title, (await summary(lang, title)).extract, links)
       setPoints(p.length ? p : 'error')
     } catch {
       setPoints('error')
@@ -28,7 +30,7 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
   async function synthesize() {
     setNotes('loading')
     try {
-      const n = await atomicNotes(lang, title, ref.current?.innerText ?? '')
+      const n = await atomicNotes(lang, title, ref.current?.innerText ?? '', links)
       setNotes(n.length ? n : 'error')
     } catch {
       setNotes('error')
@@ -53,6 +55,10 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
           if (src?.startsWith('//')) img.setAttribute('src', `https:${src}`)
           img.removeAttribute('srcset')
         })
+        setLinks([...new Set([...doc.querySelectorAll('a[href^="./"]:not(.new)')]
+          .map((a) => a.getAttribute('href')!.slice(2).split(/[#?]/)[0])
+          .filter((h) => h && !h.includes(':'))
+          .map((h) => decodeURIComponent(h).replace(/_/g, ' ')))])
         setHtml(DOMPurify.sanitize(doc.body.innerHTML))
         window.scrollTo(0, 0)
       })
@@ -76,6 +82,11 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
   }
 
   const url = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`
+  // Texte de l'IA avec ses [[liens]] vers d'autres articles, ouverts dans l'app.
+  const linked = (text: string) => segments(text, links).map((s, i) => s.link
+    ? <a key={i} href={`https://${lang}.wikipedia.org/wiki/${encodeURIComponent(s.link.replace(/ /g, '_'))}`}
+        onClick={(e) => { e.preventDefault(); onNavigate(s.link!) }}>{s.text}</a>
+    : s.text)
   return (
     <article className="reader">
       <nav className="reader-nav">
@@ -92,7 +103,7 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
           {Array.isArray(points) && (
             <>
               <h2>{t(lang, 'keyPointsTitle')}</h2>
-              <ul>{points.map((p) => <li key={p}>{p}</li>)}</ul>
+              <ul>{points.map((p) => <li key={p}>{linked(p)}</li>)}</ul>
             </>
           )}
           {notes === null && <button className="ghost" onClick={synthesize}>{t(lang, 'notes')}</button>}
@@ -102,11 +113,11 @@ export default function Reader({ lang, title, onBack, onNavigate, onExplore }: P
             <div className="notes">
               <div className="notes-head">
                 <h2>{t(lang, 'notesTitle')}</h2>
-                <button className="ghost" onClick={() => navigator.clipboard.writeText(notesMarkdown(title, url, notes)).then(() => setCopied(true))}>
+                <button className="ghost" onClick={() => navigator.clipboard.writeText(notesMarkdown(lang, title, url, notes, links)).then(() => setCopied(true))}>
                   {t(lang, copied ? 'copied' : 'copyMarkdown')}
                 </button>
               </div>
-              {notes.map((n) => <section key={n.title} className="note"><h3>{n.title}</h3><p>{n.body}</p></section>)}
+              {notes.map((n) => <section key={n.title} className="note"><h3>{linked(n.title)}</h3><p>{linked(n.body)}</p></section>)}
             </div>
           )}
         </section>

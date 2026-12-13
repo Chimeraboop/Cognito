@@ -129,8 +129,8 @@ h1, h2 { font-family: var(--display); letter-spacing: -0.03em; line-height: 1.05
 .wiki h2 { font-size: 1.7rem; font-weight: 750; }
 .wiki h3 { font-size: 1.25rem; font-weight: 650; }
 .wiki img { max-width: 100%; height: auto; border-radius: 6px; }
-.wiki a { color: var(--ink); text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); text-underline-offset: 3px; }
-.wiki a:hover { text-decoration-color: var(--ink); }
+.wiki a, .points a { color: var(--ink); text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); text-underline-offset: 3px; }
+.wiki a:hover, .points a:hover { text-decoration-color: var(--ink); }
 .wiki table { display: block; overflow-x: auto; max-width: 100%; font-family: var(--display); font-size: .88rem; line-height: 1.4; }
 .wiki figure { margin: 24px 0; }
 .wiki figcaption { font-family: var(--display); font-size: .82rem; line-height: 1.4; color: var(--muted); margin-top: 6px; }
