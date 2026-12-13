@@ -96,10 +96,12 @@ export default function Reader({ lang, title, next, onBack, onNavigate, onExplor
     const a = (e.target as HTMLElement).closest('a')
     const href = a?.getAttribute('href')
     if (!href) return
-    if (href.startsWith('#')) {
-      // Note ou section : on défile sans créer d'étape dans l'historique (Retour quitte bien l'article).
+    // Note ou section de cet article (« ./Titre#cite_note-1 ») : on défile, sans étape d'historique.
+    let [page, hash] = href.replace(/^\.\//, '').split('#')
+    try { [page, hash] = [decodeURIComponent(page), hash && decodeURIComponent(hash)] } catch { /* lien mal encodé : tel quel */ }
+    if (hash && (!page || page.replace(/_/g, ' ') === title || hash.startsWith('cite_'))) {
       e.preventDefault()
-      jump(decodeURIComponent(href.slice(1)))
+      jump(hash)
     } else if (href.startsWith('./') && !href.includes(':')) {
       e.preventDefault()
       onNavigate(decodeURIComponent(href.slice(2).split(/[#?]/)[0]).replace(/_/g, ' '))
