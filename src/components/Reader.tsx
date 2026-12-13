@@ -57,6 +57,8 @@ export default function Reader({ lang, title, next, onBack, onNavigate, onExplor
         if (!alive) return
         const doc = new DOMParser().parseFromString(raw, 'text/html')
         doc.querySelectorAll('style, link, .mw-editsection, .navbox, .metadata, .noprint').forEach((n) => n.remove())
+        // Liens rouges (article inexistant) : simple texte, sinon ils ouvraient une page vide.
+        doc.querySelectorAll('a.new').forEach((a) => a.replaceWith(...a.childNodes))
         doc.querySelectorAll('img').forEach((img) => {
           const src = img.getAttribute('src')
           if (src?.startsWith('//')) img.setAttribute('src', `https:${src}`)
@@ -82,12 +84,13 @@ export default function Reader({ lang, title, next, onBack, onNavigate, onExplor
           .filter((h) => h && !h.includes(':'))
           .map((h) => decodeURIComponent(h).replace(/_/g, ' ')))])
         setHtml(DOMPurify.sanitize(doc.body.innerHTML))
-        // Retour sur un article déjà ouvert : on reprend là où on s'était arrêté (après le rendu).
-        requestAnimationFrame(() => window.scrollTo(0, history.state?.y ?? 0))
       })
       .catch(() => alive && setError(true))
     return () => { alive = false }
   }, [lang, title, attempt])
+
+  // Article affiché : en haut, ou là où on s'était arrêté si on y revient par Retour.
+  useEffect(() => { if (html) window.scrollTo(0, history.state?.y ?? 0) }, [html])
 
   function onClick(e: React.MouseEvent) {
     const a = (e.target as HTMLElement).closest('a')
@@ -99,7 +102,7 @@ export default function Reader({ lang, title, next, onBack, onNavigate, onExplor
       jump(decodeURIComponent(href.slice(1)))
     } else if (href.startsWith('./') && !href.includes(':')) {
       e.preventDefault()
-      onNavigate(decodeURIComponent(href.slice(2).split('#')[0]).replace(/_/g, ' '))
+      onNavigate(decodeURIComponent(href.slice(2).split(/[#?]/)[0]).replace(/_/g, ' '))
     } else if (!href.startsWith('#')) {
       // Fichiers, catégories… : lien relatif à Wikipédia, à rendre absolu.
       if (href.startsWith('./')) a!.setAttribute('href', `https://${lang}.wikipedia.org/wiki/${href.slice(2)}`)
