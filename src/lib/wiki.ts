@@ -13,7 +13,6 @@ export interface PageInfo {
   wikidataId?: string
   isDisambiguation: boolean
   thumbnail?: string
-  linksBack?: boolean
 }
 
 export interface Summary {
@@ -49,18 +48,20 @@ export async function resolveTheme(lang: Lang, query: string): Promise<string | 
   return data.query?.search?.[0]?.title ?? null
 }
 
-/** Liens sortants de l'article (sujets dont l'article parle). L'API les rend par ordre alphabétique :
- * on suit la continuation pour ne pas garder que les A à C. */
-export async function outgoingLinks(lang: Lang, title: string, max = 2500): Promise<string[]> {
-  const out: string[] = []
+/** Liens sortants de l'article (sujets dont l'article parle), avec pour chacun s'il renvoie vers l'article
+ * (lien réciproque = sujet vraiment lié). L'API les rend par ordre alphabétique : on suit la continuation
+ * pour ne pas garder que les A à C. */
+export async function outgoingLinks(lang: Lang, title: string, max = 2500): Promise<Map<string, boolean>> {
+  const out = new Map<string, boolean>()
   let cont: Record<string, string> = {}
   do {
     const data = await action(lang, {
-      action: 'query', prop: 'links', titles: title, plnamespace: 0, pllimit: 'max', redirects: 1, ...cont,
+      action: 'query', generator: 'links', titles: title, gplnamespace: 0, gpllimit: 'max', redirects: 1,
+      prop: 'links', pltitles: title, pllimit: 'max', ...cont,
     })
-    out.push(...(data.query?.pages?.[0]?.links?.map((l: { title: string }) => l.title) ?? []))
+    for (const p of data.query?.pages ?? []) if (!p.missing) out.set(p.title, out.get(p.title) || !!p.links?.length)
     cont = data.continue ?? {}
-  } while (cont.plcontinue && out.length < max)
+  } while ((cont.gplcontinue || cont.plcontinue) && out.size < max)
   return out
 }
 
@@ -92,16 +93,14 @@ export async function moreLike(lang: Lang, title: string, limit = 30): Promise<s
   return data.query?.search?.map((s: { title: string }) => s.title) ?? []
 }
 
-/** Métadonnées par lots de 50, en parallèle : vues sur 60 jours, longueur, Wikidata, homonymie, description.
- * Avec `linksTo`, indique aussi si chaque page renvoie vers cet article (lien réciproque = sujet lié). */
-export async function pageInfos(lang: Lang, titles: string[], linksTo?: string): Promise<PageInfo[]> {
+/** Métadonnées par lots de 50, en parallèle : vues sur 60 jours, longueur, Wikidata, homonymie, description. */
+export async function pageInfos(lang: Lang, titles: string[]): Promise<PageInfo[]> {
   const batches: string[][] = []
   for (let i = 0; i < titles.length; i += 50) batches.push(titles.slice(i, i + 50))
   const fetchBatch = (batch: string[]) => action(lang, {
     action: 'query', titles: batch.join('|'), redirects: 1,
-    prop: 'pageviews|info|pageprops|description|pageimages' + (linksTo ? '|links' : ''),
+    prop: 'pageviews|info|pageprops|description|pageimages',
     ppprop: 'wikibase_item|disambiguation', piprop: 'thumbnail', pithumbsize: 320, pilimit: 50,
-    ...(linksTo ? { pltitles: linksTo, pllimit: 'max' } : {}),
   })
   // 4 requêtes à la fois : plus, Wikipédia répond 429 (trop de requêtes).
   const results: any[] = []
@@ -114,7 +113,6 @@ export async function pageInfos(lang: Lang, titles: string[], linksTo?: string):
     wikidataId: p.pageprops?.wikibase_item,
     isDisambiguation: p.pageprops?.disambiguation !== undefined,
     thumbnail: p.thumbnail?.source,
-    linksBack: !!p.links?.length,
   })))
 }
 

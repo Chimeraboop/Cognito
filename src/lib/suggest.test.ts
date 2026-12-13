@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rank, type Candidate, type Source } from './suggest'
+import { rank, shortlist, type Candidate, type Source } from './suggest'
 import { streak } from './progress'
 import type { PageInfo } from './wiki'
 
@@ -46,10 +46,24 @@ describe('rank', () => {
     const r2 = rank('Dinosaure', candidates, [...infos, info('Tyrannosaurus', 90000)])
     expect(r2.essentials.filter((s) => s.title === 'Tyrannosaurus')).toHaveLength(1)
   })
+  it('écarte un sujet relié par un seul signal, même peu connu', () => {
+    const c = new Map([...candidates, cand('Pokémon', 'morelike'), cand('Tuile', 'category')])
+    const r2 = rank('Dinosaure', c, [...infos, info('Pokémon', 100), info('Tuile', 100)])
+    expect(r2.surprises.map((s) => s.title)).not.toContain('Pokémon')
+    expect(r2.surprises.map((s) => s.title)).not.toContain('Tuile')
+  })
   it('écarte listes et pages d’homonymie', () => {
     const all = [...r.essentials, ...r.surprises].map((s) => s.title)
     expect(all).not.toContain('Liste des dinosaures')
     expect(all).not.toContain('Rex (homonymie)')
+  })
+})
+
+describe('shortlist', () => {
+  it('ne demande les détails que des candidats confirmés quand il y en a assez', () => {
+    const c = new Map([cand('A', 'link', 'backlink'), cand('B', 'link'), cand('C', 'morelike')])
+    expect(shortlist(c, 1)).toEqual(['A'])
+    expect(shortlist(c, 2)).toEqual(['A', 'C', 'B'])
   })
 })
 
