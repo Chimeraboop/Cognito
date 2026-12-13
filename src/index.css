@@ -92,7 +92,7 @@ h1, h2 { font-family: var(--display); letter-spacing: -0.03em; line-height: 1.05
 
 /* Progression */
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
-.stats div { display: flex; flex-direction: column-reverse; }
+.stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .stats dd { margin: 0; font-size: 2.2rem; font-weight: 750; letter-spacing: -0.05em; line-height: 1; }
 .stats dt { color: var(--muted); font-size: .8rem; line-height: 1.25; margin-top: 6px; }
 .quiz-box { margin: 28px 0; padding: 20px 0; border-block: 1px solid var(--line); display: grid; gap: 10px; justify-items: start; }
@@ -175,3 +175,48 @@ h1, h2 { font-family: var(--display); letter-spacing: -0.03em; line-height: 1.05
 .note { padding: 16px 0; border-top: 1px solid var(--line); }
 .note h3 { margin: 0 0 6px; font-size: 1.02rem; font-weight: 650; letter-spacing: -0.01em; }
 .note p { margin: 0; font-family: var(--serif); font-size: 1.05rem; line-height: 1.55; }
+.badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: .72rem; font-weight: 600; vertical-align: 2px; }
+.reader .next { display: grid; gap: 2px; text-align: left; width: 100%; padding: 16px 0 20px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); }
+.reader .next strong { font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 750; letter-spacing: -0.03em; }
+.reader .next:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.wiki pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.wiki .infobox, .wiki .infobox_v2, .wiki .infobox_v3 { max-width: 100%; box-sizing: border-box; }
+/* Infobox Wikipédia : une fiche discrète à part du texte, à droite sur grand écran. */
+.wiki .infobox, .wiki .infobox_v2, .wiki .infobox_v3 { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0 0 24px; font-family: var(--display); font-size: .85rem; line-height: 1.4; }
+.wiki .infobox .entete { font-family: var(--display); font-weight: 700; font-size: 1rem; }
+.wiki .infobox img { border-radius: 8px; }
+@media (min-width: 900px) { .wiki .infobox, .wiki .infobox_v2, .wiki .infobox_v3 { float: right; width: 280px; margin: 0 0 20px 24px; } }
+
+/* Lecture : temps estimé, sommaire, sections de fin repliées */
+.reader .reading-time { margin: -12px 0 28px; font-size: .9rem; }
+.toc { display: none; }
+@media (min-width: 1180px) {
+  .toc { display: block; position: fixed; top: 96px; left: max(16px, calc(50% - 600px)); width: 190px; max-height: calc(100vh - 120px); overflow-y: auto; font-size: .85rem; line-height: 1.35; }
+  .toc-title { margin: 0 0 8px; font-weight: 650; }
+  .toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .toc a { display: block; padding: 4px 0; color: var(--muted); text-decoration: none; }
+  .toc a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+}
+.wiki [id] { scroll-margin-top: 80px; }
+.wiki details.extra { margin-top: 2em; border-top: 1px solid var(--line); }
+.wiki details.extra > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; padding: 14px 0; }
+.wiki details.extra > summary::-webkit-details-marker { display: none; }
+.wiki details.extra > summary::before { content: '+'; font: 600 1.2rem/1 var(--display); width: 1em; }
+.wiki details.extra[open] > summary::before { content: '−'; }
+.wiki details.extra > summary h2 { margin: 0; font-size: 1.15rem; font-weight: 650; }
+@media (max-width: 899px) {
+  .wiki > section:first-child { display: flex; flex-direction: column; }
+  .wiki .lead { order: -1; }
+}
+
+/* Sur écran tactile, pas de survol : les images gardent leurs couleurs. */
+@media (hover: none) { .tile img, .peek img { filter: none; } }
+
+/* Saisie semi-automatique du thème */
+.combo { position: relative; flex: 1; min-width: 0; display: flex; }
+.combo-list { position: absolute; top: calc(100% + 12px); left: 0; right: 0; z-index: 3; list-style: none; margin: 0; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgb(0 0 0 / .18); }
+.combo-list li { padding: 10px 12px; border-radius: 9px; cursor: pointer; font-weight: 500; }
+.combo-list li[aria-selected='true'] { background: var(--soft); }
+.others { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
+.others .ideas { margin: 0; }
+.others .ideas button { min-height: 34px; padding: 4px 12px; font-size: .88rem; }

@@ -13,7 +13,8 @@ src/
   lib/i18n.ts       textes FR / EN
   components/Reader.tsx  lecteur d'article
   components/Quiz.tsx    écran de quiz
-  App.tsx           écran d'accueil et suggestions
+  components/ThemeSearch.tsx  champ du thème avec saisie semi-automatique
+  App.tsx           écran d’accueil, suggestions et historique (Retour, Alt+←)
 ```
 
 ## Moteur de suggestions (sans IA)

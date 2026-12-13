@@ -18,7 +18,8 @@ async function ask(prompt: string, schema: object = list): Promise<unknown> {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': aiKey() },
     body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
+      // Sans cette consigne, le modèle léger écrit parfois sans accents.
+      contents: [{ parts: [{ text: prompt + '\n\nÉcris avec une orthographe exacte, accents et majuscules accentuées compris (é, è, à, ç, É…).' }] }],
       generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.2 },
     }),
   })
@@ -96,4 +97,21 @@ export function notesMarkdown(lang: Lang, title: string, url: string, notes: Not
     ? `[${s.text}](https://${lang}.wikipedia.org/wiki/${encodeURIComponent(s.link.replace(/ /g, '_'))})`
     : s.text).join('')
   return `# ${title}\n\n` + notes.map((n) => `## ${md(n.title)}\n${md(n.body)}`).join('\n\n') + `\n\nSource : ${url}\n`
+}
+
+export interface AiQuestion { article: string; question: string; choices: string[]; answer: string }
+
+/** Une question de compréhension par article lu (QCM à 4 choix), à partir de son résumé. */
+export async function quizQuestions(lang: Lang, articles: { title: string; extract: string }[]): Promise<AiQuestion[]> {
+  const language = lang === 'fr' ? 'français' : 'anglais'
+  const schema = { type: 'ARRAY', items: { type: 'OBJECT', properties: { article: { type: 'STRING' }, question: { type: 'STRING' }, choices: { type: 'ARRAY', items: { type: 'STRING' } }, answer: { type: 'STRING' } }, required: ['article', 'question', 'choices', 'answer'] } }
+  const out = await ask(
+    `Pour chaque article Wikipédia ci-dessous, écris en ${language} une question de compréhension à choix multiples qui vérifie qu'on a retenu une idée importante (pas un détail). ` +
+    `4 choix courts et plausibles, un seul juste ; « answer » reprend exactement le choix juste ; « article » reprend exactement le titre.\n\n` +
+    articles.map((a) => `### ${a.title}\n${a.extract.slice(0, 3000)}`).join('\n\n'),
+    schema,
+  )
+  const titles = new Set(articles.map((a) => a.title))
+  return (Array.isArray(out) ? out : []).filter((q): q is AiQuestion =>
+    titles.has(q?.article) && typeof q?.question === 'string' && Array.isArray(q?.choices) && q.choices.length === 4 && q.choices.includes(q.answer))
 }

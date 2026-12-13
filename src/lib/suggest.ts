@@ -16,7 +16,8 @@ import { aiKey, offTopic } from './ai'
 export type Source = 'link' | 'backlink' | 'morelike' | 'category'
 export interface Candidate { title: string; sources: Set<Source> }
 export interface Suggestion extends PageInfo { score: number; kind: 'essential' | 'surprise'; sources: Source[] }
-export interface SuggestionResult { theme: string; essentials: Suggestion[]; surprises: Suggestion[] }
+/** `others` : autres articles possibles pour la recherche, si le thème choisi n'est pas le bon. */
+export interface SuggestionResult { theme: string; essentials: Suggestion[]; surprises: Suggestion[]; others?: string[] }
 
 // Lien réciproque : le candidat parle lui aussi du thème, bien plus sûr qu'un lien de passage.
 const WEIGHTS: Record<Source, number> = { link: 1, backlink: 1.5, morelike: 1.5, category: 1.2 }
@@ -78,8 +79,10 @@ export function rank(theme: string, candidates: Map<string, Candidate>, infos: P
   return { theme, essentials, surprises }
 }
 
-export async function suggest(lang: Lang, query: string): Promise<SuggestionResult | null> {
-  const theme = await wiki.resolveTheme(lang, query)
+/** `exact` : la requête est déjà un titre d'article (choisi dans la saisie semi-automatique ou les autres pistes). */
+export async function suggest(lang: Lang, query: string, exact = false): Promise<SuggestionResult | null> {
+  const found = exact ? [query] : await wiki.searchThemes(lang, query)
+  const theme = found[0]
   if (!theme) return null
 
   const candidates = new Map<string, Candidate>()
@@ -114,5 +117,5 @@ export async function suggest(lang: Lang, query: string): Promise<SuggestionResu
   // Avec l'IA : on écarte les sujets hors thème, puis on garde 12 de chaque. Sans IA ou en cas d'erreur : tels quels.
   const drop = aiKey() ? await offTopic(theme, [...r.essentials, ...r.surprises]).catch(() => new Set<string>()) : new Set<string>()
   const keep = (l: Suggestion[]) => l.filter((s) => !drop.has(s.title)).slice(0, 12)
-  return { theme, essentials: keep(r.essentials), surprises: keep(r.surprises) }
+  return { theme, essentials: keep(r.essentials), surprises: keep(r.surprises), others: found.slice(1) }
 }
