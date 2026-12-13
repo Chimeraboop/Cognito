@@ -46,12 +46,30 @@ export async function offTopic(theme: string, items: { title: string; descriptio
   return new Set(out.filter((t) => known.has(t)).slice(0, Math.floor(items.length / 2)))
 }
 
+/** Consigne commune : relier les notions intéressantes aux articles cités, en [[Titre]] ou [[Titre|texte]]. */
+const linkRule = (links: string[]) => links.length
+  ? `Quand une notion, une personne ou un lieu intéressant à approfondir correspond à l'un de ces articles Wikipédia cités dans l'article, ` +
+    `écris-le en lien sous la forme [[Titre exact]] ou [[Titre exact|texte affiché]] (quelques liens par note, jamais sur des mots banals) : ` +
+    links.slice(0, 400).join(' ; ') + '\n\n'
+  : ''
+
+/** Découpe un texte de l'IA en morceaux, les [[Titre|texte]] devenant des liens s'ils sont parmi les articles cités. */
+export function segments(text: string, links: string[]): { text: string; link?: string }[] {
+  const known = new Map(links.map((l) => [l.toLowerCase(), l]))
+  return text.split(/(\[\[[^\]]+\]\])/).filter(Boolean).map((part) => {
+    const m = part.match(/^\[\[([^|\]]+)(?:\|([^\]]+))?\]\]$/)
+    if (!m) return { text: part }
+    const link = known.get(m[1].trim().toLowerCase())
+    return link ? { text: m[2] ?? m[1], link } : { text: m[2] ?? m[1] }
+  })
+}
+
 /** L'essentiel d'un article en 3 phrases courtes, dans la langue de l'article. */
-export async function keyPoints(lang: Lang, title: string, extract: string): Promise<string[]> {
+export async function keyPoints(lang: Lang, title: string, extract: string, links: string[] = []): Promise<string[]> {
   const language = lang === 'fr' ? 'français' : 'anglais'
   const out = strings(await ask(
     `Voici le début de l'article Wikipédia « ${title} ». Écris en ${language} les 3 idées essentielles à retenir, ` +
-    `une phrase courte et simple chacune, sans rien inventer qui ne soit dans le texte.\n\n${extract.slice(0, 6000)}`,
+    `une phrase courte et simple chacune, sans rien inventer qui ne soit dans le texte.\n\n${linkRule(links)}${extract.slice(0, 6000)}`,
   ))
   return out.slice(0, 3)
 }
@@ -59,19 +77,23 @@ export async function keyPoints(lang: Lang, title: string, extract: string): Pro
 export interface Note { title: string; body: string }
 
 /** Synthèse de tout l'article en notes atomiques : une idée par note, précise (dates, chiffres, noms), sans rien inventer. */
-export async function atomicNotes(lang: Lang, title: string, text: string): Promise<Note[]> {
+export async function atomicNotes(lang: Lang, title: string, text: string, links: string[] = []): Promise<Note[]> {
   const language = lang === 'fr' ? 'français' : 'anglais'
   const schema = { type: 'ARRAY', items: { type: 'OBJECT', properties: { title: { type: 'STRING' }, body: { type: 'STRING' } }, required: ['title', 'body'] } }
   const out = await ask(
     `Voici l'article Wikipédia « ${title} ». Synthétise-le en ${language} sous forme de notes atomiques, comme dans Obsidian : ` +
     `une seule idée par note, un titre court qui énonce l'idée, puis 1 à 4 phrases précises (dates, chiffres, noms, causes et conséquences). ` +
     `Couvre tout l'article dans l'ordre, des notions de base aux détails importants, sans rien inventer ni répéter. Entre 8 et 25 notes selon la longueur.\n\n` +
-    text.slice(0, 60000),
+    linkRule(links) + text.slice(0, 60000),
     schema,
   )
   return (Array.isArray(out) ? out : []).filter((n): n is Note => typeof n?.title === 'string' && typeof n?.body === 'string')
 }
 
-/** Les notes en Markdown, prêtes à coller dans Obsidian. */
-export const notesMarkdown = (title: string, url: string, notes: Note[]) =>
-  `# ${title}\n\n` + notes.map((n) => `## ${n.title}\n${n.body}`).join('\n\n') + `\n\nSource : ${url}\n`
+/** Les notes en Markdown, prêtes à coller dans Obsidian, les liens pointant vers Wikipédia. */
+export function notesMarkdown(lang: Lang, title: string, url: string, notes: Note[], links: string[] = []) {
+  const md = (text: string) => segments(text, links).map((s) => s.link
+    ? `[${s.text}](https://${lang}.wikipedia.org/wiki/${encodeURIComponent(s.link.replace(/ /g, '_'))})`
+    : s.text).join('')
+  return `# ${title}\n\n` + notes.map((n) => `## ${md(n.title)}\n${md(n.body)}`).join('\n\n') + `\n\nSource : ${url}\n`
+}
