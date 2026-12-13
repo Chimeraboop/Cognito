@@ -66,6 +66,10 @@ const strings = {
     import: 'Importer une sauvegarde',
     imported: 'Progression importée.',
     importError: 'Ce fichier n’est pas une sauvegarde Cognito.',
+    readingTime: '{n} min de lecture',
+    contents: 'Sommaire',
+    notThis: 'Pas le bon sujet ?',
+    progressEmpty: 'Chaque article lu compte ici : thèmes explorés, niveaux et jours d’affilée.',
   },
   en: {
     question: 'What do you want to discover?',
@@ -132,6 +136,10 @@ const strings = {
     import: 'Import a backup',
     imported: 'Progress imported.',
     importError: 'This file is not a Cognito backup.',
+    readingTime: '{n} min read',
+    contents: 'Contents',
+    notThis: 'Not the right topic?',
+    progressEmpty: 'Every article you read counts here: topics explored, levels and day streak.',
   },
 } satisfies Record<Lang, Record<string, string>>
 

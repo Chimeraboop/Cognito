@@ -9,9 +9,16 @@ interface Props { lang: Lang; title: string; next?: string; onBack: () => void; 
 
 /** Monté avec key={lang+title} : l'état repart à zéro à chaque article.
  * Affiche l'article Wikipédia dans l'app, nettoyé, avec les liens internes gardés dans l'app. */
+// Sections de fin (références, liens…) : repliées, pour que la lecture finisse sur le texte.
+const EXTRA = /^(notes|références|sources|bibliographie|voir aussi|liens externes|articles connexes|annexes|references|see also|external links|further reading|bibliography|works cited|citations)\b/i
+
 export default function Reader({ lang, title, next, onBack, onNavigate, onExplore }: Props) {
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  // Sommaire (sections principales) et temps de lecture estimé.
+  const [toc, setToc] = useState<{ id: string; text: string }[]>([])
+  const [minutes, setMinutes] = useState(0)
   const ref = useRef<HTMLDivElement>(null)
   // Articles Wikipédia cités dans l'article : l'IA peut s'en servir comme liens dans ses résumés.
   const [links, setLinks] = useState<string[]>([])
@@ -55,22 +62,42 @@ export default function Reader({ lang, title, next, onBack, onNavigate, onExplor
           if (src?.startsWith('//')) img.setAttribute('src', `https:${src}`)
           img.removeAttribute('srcset')
         })
+        doc.querySelectorAll('section').forEach((sec) => {
+          const h = sec.querySelector(':scope > h2')
+          if (!h || !EXTRA.test(h.textContent!.trim())) return
+          const details = doc.createElement('details')
+          const summary = doc.createElement('summary')
+          details.className = 'extra'
+          summary.append(h)
+          details.append(summary, ...sec.childNodes)
+          sec.append(details)
+        })
+        // Sur petit écran, le premier paragraphe passe avant les images d'introduction (CSS).
+        ;[...doc.querySelectorAll('body > section:first-child > p')].find((p) => p.textContent!.trim().length > 40)?.classList.add('lead')
+        setToc([...doc.querySelectorAll('section > h2[id]')].map((h) => ({ id: h.id, text: h.textContent!.trim() })))
+        const words = [...doc.body.children].map((c) => c.querySelector('details.extra') ? '' : c.textContent).join(' ').split(/\s+/).length
+        setMinutes(Math.max(1, Math.round(words / 230)))
         setLinks([...new Set([...doc.querySelectorAll('a[href^="./"]:not(.new)')]
           .map((a) => a.getAttribute('href')!.slice(2).split(/[#?]/)[0])
           .filter((h) => h && !h.includes(':'))
           .map((h) => decodeURIComponent(h).replace(/_/g, ' ')))])
         setHtml(DOMPurify.sanitize(doc.body.innerHTML))
-        window.scrollTo(0, 0)
+        // Retour sur un article déjà ouvert : on reprend là où on s'était arrêté (après le rendu).
+        requestAnimationFrame(() => window.scrollTo(0, history.state?.y ?? 0))
       })
       .catch(() => alive && setError(true))
     return () => { alive = false }
-  }, [lang, title])
+  }, [lang, title, attempt])
 
   function onClick(e: React.MouseEvent) {
     const a = (e.target as HTMLElement).closest('a')
     const href = a?.getAttribute('href')
     if (!href) return
-    if (href.startsWith('./') && !href.includes(':')) {
+    if (href.startsWith('#')) {
+      // Note ou section : on défile sans créer d'étape dans l'historique (Retour quitte bien l'article).
+      e.preventDefault()
+      jump(decodeURIComponent(href.slice(1)))
+    } else if (href.startsWith('./') && !href.includes(':')) {
       e.preventDefault()
       onNavigate(decodeURIComponent(href.slice(2).split('#')[0]).replace(/_/g, ' '))
     } else if (!href.startsWith('#')) {
@@ -79,6 +106,12 @@ export default function Reader({ lang, title, next, onBack, onNavigate, onExplor
       a!.setAttribute('target', '_blank')
       a!.setAttribute('rel', 'noopener')
     }
+  }
+
+  function jump(id: string) {
+    const target = document.getElementById(id)
+    target?.closest('details')?.setAttribute('open', '')
+    target?.scrollIntoView({ block: 'start' })
   }
 
   const url = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`
@@ -95,6 +128,13 @@ export default function Reader({ lang, title, next, onBack, onNavigate, onExplor
         <span className="read-progress" style={{ width: `${read * 100}%` }} aria-hidden />
       </nav>
       <h1>{title}</h1>
+      {html && <p className="reading-time muted">{t(lang, 'readingTime').replace('{n}', String(minutes))}</p>}
+      {toc.length > 2 && (
+        <nav className="toc" aria-label={t(lang, 'contents')}>
+          <p className="toc-title">{t(lang, 'contents')}</p>
+          <ol>{toc.map((s) => <li key={s.id}><a href={`#${s.id}`} onClick={(e) => { e.preventDefault(); jump(s.id) }}>{s.text}</a></li>)}</ol>
+        </nav>
+      )}
       {html && aiKey() && (
         <section className="points" aria-live="polite">
           {points === null && <button className="ghost" onClick={essentials}>{t(lang, 'keyPoints')}</button>}
@@ -122,7 +162,7 @@ export default function Reader({ lang, title, next, onBack, onNavigate, onExplor
           )}
         </section>
       )}
-      {error && <p className="status">{t(lang, 'error')}</p>}
+      {error && <p className="status">{t(lang, 'error')} <button className="link" onClick={() => { setError(false); setAttempt((n) => n + 1) }}>{t(lang, 'retry')}</button></p>}
       {!html && !error && <p className="loading" aria-live="polite"><Mark size={22} spin /> {t(lang, 'loading')}</p>}
       {html && <div ref={ref} className="wiki" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />}
       {html && (

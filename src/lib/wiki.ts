@@ -40,12 +40,20 @@ export async function action<T = any>(lang: Lang, params: Record<string, string 
   return data
 }
 
-/** Trouve l'article qui correspond le mieux à un thème libre ("dinosaures" -> "Dinosaure"). */
-export async function resolveTheme(lang: Lang, query: string): Promise<string | null> {
+/** Articles qui correspondent le mieux à un thème libre, du plus probable au moins probable ("dinosaures" -> "Dinosaure", …). */
+export async function searchThemes(lang: Lang, query: string, limit = 5): Promise<string[]> {
   const data = await action(lang, {
-    action: 'query', list: 'search', srsearch: query, srlimit: 1, srnamespace: 0,
+    action: 'query', list: 'search', srsearch: query, srlimit: limit, srnamespace: 0, srprop: '',
   })
-  return data.query?.search?.[0]?.title ?? null
+  return data.query?.search?.map((s: { title: string }) => s.title) ?? []
+}
+
+/** Saisie semi-automatique : titres qui commencent comme la saisie, en tolérant les fautes de frappe ("dinosores" -> "Dinosauria"). */
+export async function completions(lang: Lang, prefix: string, limit = 6): Promise<string[]> {
+  const res = await fetch(`${actionUrl(lang)}?${new URLSearchParams({ action: 'opensearch', search: prefix, limit: String(limit), namespace: '0', redirects: 'resolve', format: 'json', origin: '*' })}`)
+  if (!res.ok) return []
+  const data = await res.json()
+  return Array.isArray(data?.[1]) ? [...new Set<string>(data[1])] : []
 }
 
 /** Liens sortants de l'article (sujets dont l'article parle), avec pour chacun s'il renvoie vers l'article

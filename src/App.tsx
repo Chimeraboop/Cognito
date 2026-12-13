@@ -5,10 +5,13 @@ import { dueIds, exportProgress, importProgress, level, load, markRead, streak, 
 import { onThisDay, type DayEvent, type Lang } from './lib/wiki'
 import Reader from './components/Reader'
 import Quiz from './components/Quiz'
+import ThemeSearch from './components/ThemeSearch'
 import { Mark, Ring } from './components/Mark'
 import { aiKey, setAiKey, testKey } from './lib/ai'
 
 type Status = 'idle' | 'loading' | 'notFound' | 'error'
+/** Une étape de l'historique : l'accueil, un article ou le quiz, et où l'on en était dans la page. */
+type Step = { reading?: string; quiz?: boolean; y?: number }
 const LEVELS = [3, 10, 25]
 
 // Thèmes déjà explorés pendant cette session : y revenir est instantané.
@@ -23,21 +26,40 @@ export default function App() {
   const [progress, setProgress] = useState(load)
   const [quizzing, setQuizzing] = useState(false)
 
-  const homeScroll = useRef(0)
+  // Historique du navigateur : Retour, Alt+← et le bouton « précédent » de la souris remontent les étapes
+  // (article précédent, puis résultats), chacune à l'endroit où on l'avait laissée.
+  useEffect(() => {
+    history.scrollRestoration = 'manual'
+    history.replaceState({}, '')
+    const onPop = (e: PopStateEvent) => {
+      const step: Step = e.state ?? {}
+      setReading(step.reading ?? null)
+      setQuizzing(!!step.quiz)
+      setProgress(load())
+    }
+    addEventListener('popstate', onPop)
+    return () => removeEventListener('popstate', onPop)
+  }, [])
+  function go(step: Step) {
+    history.replaceState({ ...history.state, y: scrollY }, '')
+    history.pushState(step, '')
+  }
   // Retour d'un article : on retrouve les résultats là où on les avait laissés.
-  useEffect(() => { if (!reading && !quizzing) window.scrollTo(0, homeScroll.current) }, [reading, quizzing])
+  useEffect(() => { if (!reading && !quizzing) window.scrollTo(0, history.state?.y ?? 0) }, [reading, quizzing])
   useEffect(() => { document.documentElement.lang = lang }, [lang])
 
-  async function explore(q = query, l = lang) {
+  /** `exact` : `q` est un titre d'article (saisie semi-automatique, autre piste), pas une recherche libre. */
+  async function explore(q = query, l = lang, exact = false) {
     if (!q.trim()) return
+    if (reading) go({})
     setQuery(q)
     setReading(null)
-    homeScroll.current = 0
+    window.scrollTo(0, 0)
     setStatus('loading')
     setResult(null)
     try {
-      const key = l + ':' + q.trim().toLowerCase()
-      const r = seen.get(key) ?? (await suggest(l, q.trim()))
+      const key = l + (exact ? '=' : ':') + q.trim().toLowerCase()
+      const r = seen.get(key) ?? (await suggest(l, q.trim(), exact))
       if (r) seen.set(key, r)
       setResult(r)
       setStatus(r ? 'idle' : 'notFound')
@@ -50,14 +72,13 @@ export default function App() {
     setResult(null)
     setQuery('')
     setStatus('idle')
-    homeScroll.current = 0
     window.scrollTo(0, 0)
   }
 
   // Thème de la lecture en cours, pour les liens suivis depuis un article (ex. ouvert depuis « Un jour comme aujourd'hui »).
   const theme = useRef('')
   function open(title: string, th = result?.theme ?? theme.current) {
-    if (!reading) homeScroll.current = window.scrollY
+    go({ reading: title })
     theme.current = th
     setReading(title)
     setProgress(markRead(title, lang, th))
@@ -85,14 +106,14 @@ export default function App() {
   }
 
   if (quizzing) {
-    return <Quiz key={lang} lang={lang} onBack={() => { setQuizzing(false); setProgress(load()) }} />
+    return <Quiz key={lang} lang={lang} onBack={() => history.back()} />
   }
 
   const readTitles = new Set(progress.read.filter((r) => r.lang === lang).map((r) => r.title))
   if (reading) {
     // À lire ensuite : la prochaine suggestion du thème pas encore lue.
     const next = result?.essentials.concat(result.surprises).find((s) => s.title !== reading && !readTitles.has(s.title))?.title
-    return <Reader key={lang + reading} lang={lang} title={reading} next={next} onBack={() => setReading(null)} onNavigate={(t) => open(t)} onExplore={explore} />
+    return <Reader key={lang + reading} lang={lang} title={reading} next={next} onBack={() => history.back()} onNavigate={(t) => open(t)} onExplore={explore} />
   }
 
   const due = dueIds(progress.reviews).filter((id) => id.startsWith(lang + '|')).length
@@ -118,13 +139,7 @@ export default function App() {
           <form className={result || status !== 'idle' ? 'ask compact' : 'ask'} onSubmit={(e) => { e.preventDefault(); explore() }}>
             <label htmlFor="q" className="ask-label">{t(lang, 'question')}</label>
             <div className="ask-row">
-              <input
-                id="q"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t(lang, 'placeholder')}
-                autoComplete="off"
-              />
+              <ThemeSearch lang={lang} value={query} placeholder={t(lang, 'placeholder')} onChange={setQuery} onPick={(title) => explore(title, lang, true)} />
               <button type="submit" disabled={status === 'loading'}>{t(lang, 'explore')}</button>
             </div>
           </form>
@@ -144,6 +159,14 @@ export default function App() {
           {result && (
             <>
               <h1 className="theme-title">{result.theme}</h1>
+              {!!result.others?.length && (
+                <div className="others">
+                  <span className="muted">{t(lang, 'notThis')}</span>
+                  <ul className="ideas">
+                    {result.others.map((o) => <li key={o}><button onClick={() => explore(o, lang, true)}>{o}</button></li>)}
+                  </ul>
+                </div>
+              )}
               <Essentials title={t(lang, 'essentials')} items={result.essentials} read={readTitles} readLabel={t(lang, 'readBadge')} onOpen={(t) => open(t)} />
               <Surprises title={t(lang, 'surprises')} hint={t(lang, 'surprisesHint')} items={result.surprises} read={readTitles} readLabel={t(lang, 'readBadge')} onOpen={(t) => open(t)} />
             </>
@@ -153,15 +176,18 @@ export default function App() {
         </main>
 
         <aside className="side" aria-label={t(lang, 'myProgress')}>
-          <dl className="stats">
-            <div><dt>{t(lang, 'read')}</dt><dd>{progress.read.length}</dd></div>
-            <div><dt>{t(lang, 'themes')}</dt><dd>{progress.themes.length}</dd></div>
-            <div><dt>{t(lang, 'streak')}</dt><dd>{streak(progress.days)}</dd></div>
-          </dl>
+          <h2 className="side-title">{t(lang, 'myProgress')}</h2>
+          {progress.read.length ? (
+            <dl className="stats">
+              <div><dt>{t(lang, 'read')}</dt><dd>{progress.read.length}</dd></div>
+              <div><dt>{t(lang, 'themes')}</dt><dd>{progress.themes.length}</dd></div>
+              <div><dt>{t(lang, 'streak')}</dt><dd>{streak(progress.days)}</dd></div>
+            </dl>
+          ) : <p className="muted">{t(lang, 'progressEmpty')}</p>}
 
           <div className="quiz-box">
             {readHere >= 4
-              ? <button className="primary" onClick={() => { homeScroll.current = window.scrollY; setQuizzing(true) }}>{t(lang, 'quiz')}</button>
+              ? <button className="primary" onClick={() => { go({ quiz: true }); setQuizzing(true) }}>{t(lang, 'quiz')}</button>
               : <p className="muted">{t(lang, 'quizLocked')} <span className="count">{readHere} / 4</span></p>}
             {due > 0 && <p className="muted">{due} {t(lang, 'toReview')}</p>}
           </div>
