@@ -93,22 +93,48 @@ export async function moreLike(lang: Lang, title: string, limit = 30): Promise<s
   return data.query?.search?.map((s: { title: string }) => s.title) ?? []
 }
 
-/** Métadonnées par lots de 50, en parallèle : vues sur 60 jours, longueur, Wikidata, homonymie, description. */
-export async function pageInfos(lang: Lang, titles: string[]): Promise<PageInfo[]> {
-  const batches: string[][] = []
-  for (let i = 0; i < titles.length; i += 50) batches.push(titles.slice(i, i + 50))
-  const fetchBatch = (batch: string[]) => action(lang, {
-    action: 'query', titles: batch.join('|'), redirects: 1,
-    prop: 'pageviews|info|pageprops|description|pageimages',
-    ppprop: 'wikibase_item|disambiguation', piprop: 'thumbnail', pithumbsize: 320, pilimit: 50,
+/** Lance `fn` sur chaque élément, `n` à la fois au plus (au-delà, Wikipédia répond 429). */
+async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
+  let i = 0
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) await fn(items[i++]) }))
+}
+
+const chunks = <T,>(a: T[], size: number) => Array.from({ length: Math.ceil(a.length / size) }, (_, i) => a.slice(i * size, i * size + size))
+
+/** Vues sur 30 jours. Wikipédia ne calcule qu'une dizaine de pages hors cache par requête et renvoie
+ * les autres en continuation (sans vues) : on fait donc des petits lots en parallèle, suivis jusqu'au bout. */
+export async function pageviews(lang: Lang, titles: string[]): Promise<Map<string, number>> {
+  const views = new Map<string, number>()
+  await pool(chunks(titles, 10), 6, async (chunk) => {
+    let cont: Record<string, string> = {}
+    for (let k = 0; k < 4; k++) {
+      const data = await action(lang, { action: 'query', titles: chunk.join('|'), redirects: 1, prop: 'pageviews', pvipdays: 30, ...cont })
+      for (const p of data.query?.pages ?? []) {
+        if (p.pageviews) views.set(p.title, Object.values(p.pageviews).reduce<number>((a, v) => a + (Number(v) || 0), 0))
+      }
+      if (!data.continue?.pvipcontinue) break
+      cont = { pvipcontinue: data.continue.pvipcontinue }
+    }
   })
-  // 4 requêtes à la fois : plus, Wikipédia répond 429 (trop de requêtes).
+  return views
+}
+
+/** Métadonnées par lots de 50 : longueur, Wikidata, homonymie, description, image ; avec `withViews`, les vues en plus. */
+export async function pageInfos(lang: Lang, titles: string[], withViews = false): Promise<PageInfo[]> {
   const results: any[] = []
-  for (let i = 0; i < batches.length; i += 4) results.push(...await Promise.all(batches.slice(i, i + 4).map(fetchBatch)))
+  const [views] = await Promise.all([
+    withViews ? pageviews(lang, titles) : new Map<string, number>(),
+    pool(chunks(titles, 50), 4, async (batch) => {
+      results.push(await action(lang, {
+        action: 'query', titles: batch.join('|'), redirects: 1, prop: 'info|pageprops|description|pageimages',
+        ppprop: 'wikibase_item|disambiguation', piprop: 'thumbnail', pithumbsize: 320, pilimit: 50,
+      }))
+    }),
+  ])
   return results.flatMap((data) => (data.query?.pages ?? []).filter((p: any) => !p.missing).map((p: any) => ({
     title: p.title,
     description: p.description,
-    pageviews: Object.values(p.pageviews ?? {}).reduce<number>((a, v) => a + (Number(v) || 0), 0),
+    pageviews: views.get(p.title) ?? 0,
     length: p.length ?? 0,
     wikidataId: p.pageprops?.wikibase_item,
     isDisambiguation: p.pageprops?.disambiguation !== undefined,

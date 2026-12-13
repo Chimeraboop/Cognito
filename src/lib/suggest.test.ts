@@ -52,6 +52,11 @@ describe('rank', () => {
     expect(r2.surprises.map((s) => s.title)).not.toContain('Pokémon')
     expect(r2.surprises.map((s) => s.title)).not.toContain('Tuile')
   })
+  it('écarte un sujet relié seulement par des liens réciproques (bandeau commun)', () => {
+    const c = new Map([...candidates, cand('Botanique', 'link', 'backlink')])
+    const r2 = rank('Dinosaure', c, [...infos, info('Botanique', 100)])
+    expect(r2.surprises.map((s) => s.title)).not.toContain('Botanique')
+  })
   it('écarte listes et pages d’homonymie', () => {
     const all = [...r.essentials, ...r.surprises].map((s) => s.title)
     expect(all).not.toContain('Liste des dinosaures')
@@ -60,10 +65,14 @@ describe('rank', () => {
 })
 
 describe('shortlist', () => {
-  it('ne demande les détails que des candidats confirmés quand il y en a assez', () => {
-    const c = new Map([cand('A', 'link', 'backlink'), cand('B', 'link'), cand('C', 'morelike')])
-    expect(shortlist(c, 1)).toEqual(['A'])
-    expect(shortlist(c, 2)).toEqual(['A', 'C', 'B'])
+  it('garde d’abord les candidats reliés par plusieurs signaux', () => {
+    const c = new Map([cand('B', 'link'), cand('A', 'link', 'backlink'), cand('C', 'morelike')])
+    expect(shortlist(c, 2)).toEqual(['A', 'C'])
+  })
+  it('sépare incontournables et surprises même quand des vues manquent', () => {
+    const c = new Map(['A', 'B', 'C', 'D'].map((t) => cand(t, 'link', 'morelike')))
+    const r2 = rank('X', c, [info('A', 500), info('B', 0), info('C', 0), info('D', 0)])
+    expect(r2.surprises).toHaveLength(2)
   })
 })
 

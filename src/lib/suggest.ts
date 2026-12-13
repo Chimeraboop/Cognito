@@ -30,18 +30,17 @@ export function isNoise(p: Pick<PageInfo, 'title' | 'isDisambiguation' | 'length
   return NOISE.some((r) => r.test(p.title))
 }
 
-// Un seul signal (simple lien, article « proche », même catégorie) ne suffit pas à dire qu'un sujet est lié au thème.
-const confirmed = (c: Pick<Candidate, 'sources'>) => c.sources.size >= 2
+const score = (c: Pick<Candidate, 'sources'>) => [...c.sources].reduce((a, s) => a + WEIGHTS[s], 0)
+// Départage stable des ex æquo, pour ne pas garder seulement le début de l'alphabet.
+const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 0)
 
-/** Candidats dont on demande les métadonnées : ceux confirmés par au moins deux signaux, complétés
- * par les meilleurs autres s'ils sont trop peu. Évite des dizaines de requêtes pour des liens de passage. */
-export function shortlist(candidates: Map<string, Candidate>, min = 60): string[] {
-  const all = [...candidates.values()]
-  const sure = all.filter(confirmed)
-  if (sure.length >= min) return sure.map((c) => c.title)
-  const score = (c: Candidate) => [...c.sources].reduce((a, s) => a + WEIGHTS[s], 0)
-  const rest = all.filter((c) => !confirmed(c)).sort((a, b) => score(b) - score(a)).slice(0, min * 2)
-  return [...sure, ...rest].map((c) => c.title)
+/** Candidats dont on demande les détails : les mieux reliés au thème (deux signaux passent avant un seul).
+ * Chaque titre coûte une part de requête : au-delà de `max`, on gagne surtout de l'attente. */
+export function shortlist(candidates: Map<string, Candidate>, max = 150): string[] {
+  return [...candidates.values()]
+    .sort((a, b) => score(b) - score(a) || hash(a.title) - hash(b.title))
+    .slice(0, max)
+    .map((c) => c.title)
 }
 
 /** Classement pur (testable) : pertinence par signaux, popularité pour séparer incontournables / surprises. */
@@ -54,21 +53,25 @@ export function rank(theme: string, candidates: Map<string, Candidate>, infos: P
     if (!c || isNoise(info, theme) || scored.some((s) => s.title === info.title)) continue
     // Sujet bien plus connu que le thème et relié seulement par des liens (ex. « Japon » pour « Volcan ») : trop général.
     if (!c.sources.has('morelike') && !c.sources.has('category') && info.pageviews > 3 * themeViews) continue
-    const relevance = [...c.sources].reduce((a, s) => a + WEIGHTS[s], 0)
-    scored.push({ ...info, score: relevance, kind: 'essential', sources: [...c.sources] })
+    scored.push({ ...info, score: score(c), kind: 'essential', sources: [...c.sources] })
   }
-  // Seuil de popularité : médiane des vues des candidats retenus.
-  const views = scored.map((s) => s.pageviews).sort((a, b) => a - b)
-  const median = views[Math.floor(views.length / 2)] ?? 0
+  // Popularité : la moitié la plus consultée d'un côté, l'autre de l'autre. Les ex æquo du milieu restent
+  // ensemble, sauf à zéro (vues manquantes), sinon il n'y aurait plus de surprises.
+  const byViews = [...scored].sort((a, b) => b.pageviews - a.pageviews)
+  const cut = byViews[Math.ceil(byViews.length / 2) - 1]?.pageviews ?? 0
+  const half = cut > 0 ? byViews.filter((s) => s.pageviews >= cut).length : Math.ceil(byViews.length / 2)
   const byScore = (a: Suggestion, b: Suggestion) => b.score - a.score || b.pageviews - a.pageviews
   // Un lien isolé vers un sujet très populaire (ex. "Paris") est souvent hors sujet :
-  // on exige au moins deux signaux, sauf s'il n'y a pas assez de résultats.
-  const sure = (s: Suggestion) => s.sources.length >= 2
-  const popular = scored.filter((s) => s.pageviews >= median)
+  // on exige au moins deux signaux (simple lien, article « proche » ou même catégorie ne suffisent pas seuls),
+  // sauf s'il n'y a presque rien : mieux vaut peu d'incontournables que des hors-sujet.
+  // Un lien réciproque seul vient souvent d'un bandeau de navigation commun (« Écologie » pour « Mycologie ») :
+  // il faut aussi un contenu proche ou la catégorie du thème.
+  const sure = (s: Suggestion) => s.sources.length >= 2 && (s.sources.includes('morelike') || s.sources.includes('category'))
+  const popular = byViews.slice(0, half)
   const strong = popular.filter(sure)
-  const essentials = (strong.length >= 6 ? strong : popular).sort(byScore).slice(0, perGroup)
-  const surprises = scored
-    .filter((s) => s.pageviews < median && sure(s)) // doit rester pertinent
+  const essentials = (strong.length >= 3 ? strong : popular).sort(byScore).slice(0, perGroup)
+  const surprises = byViews.slice(half)
+    .filter(sure) // doit rester pertinent
     .map((s) => ({ ...s, kind: 'surprise' as const }))
     .sort(byScore)
     .slice(0, perGroup)
@@ -96,12 +99,15 @@ export async function suggest(lang: Lang, query: string): Promise<SuggestionResu
   add([...links.keys()], 'link')
   add([...links.keys()].filter((t) => links.get(t)), 'backlink')
   add(similar, 'morelike')
-  const members = await Promise.all(cats.slice(0, 5).map((c) => wiki.categoryMembers(lang, c, 200)))
+  // Seules les catégories du thème lui-même (« Catégorie:Mycologie ») donnent des sous-sujets ; les autres
+  // (« Discipline de la biologie ») donnent des sujets voisins, hors thème.
+  const own = cats.filter((c) => c.toLowerCase().includes(theme.replace(/ \(.*\)$/, '').toLowerCase()))
+  const members = await Promise.all(own.slice(0, 5).map((c) => wiki.categoryMembers(lang, c, 200)))
   // Les membres arrivent par ordre alphabétique : une petite catégorie apporte tous ses membres,
   // une grande sert seulement à confirmer les candidats déjà trouvés (sinon que des A à C).
   for (const m of members) add(m.pages.length <= 50 ? m.pages : m.pages.filter((p) => candidates.has(p)), 'category')
 
-  const infos = await wiki.pageInfos(lang, [theme, ...shortlist(candidates)])
+  const infos = await wiki.pageInfos(lang, [theme, ...shortlist(candidates)], true)
   // pageInfos suit les redirections : on rattache les titres finaux aux candidats.
   for (const i of infos) if (!candidates.has(i.title)) candidates.set(i.title, { title: i.title, sources: new Set(['link']) })
   const r = rank(theme, candidates, infos, 18)
